@@ -1,0 +1,624 @@
+import { randomUUID } from "node:crypto";
+import { GoogleGenAI } from "@google/genai";
+import { FALLBACK_PATHS } from "../data/fallbackPaths.js";
+import {
+  GENERATE_RESPONSE_SCHEMA,
+  GENERATE_SYSTEM_INSTRUCTION,
+  RECALIBRATE_RESPONSE_SCHEMA,
+  RECALIBRATE_SYSTEM_INSTRUCTION,
+  buildGeneratePrompt,
+  buildRecalibratePrompt,
+  resolveGeminiModel,
+} from "../prompts/syllabus.js";
+import type {
+  GenerateRequest,
+  GenerateResponse,
+  LearningNode,
+  LearningPath,
+  NodeSummary,
+  RecalibrateRequest,
+  RecalibrateResponse,
+  ResourceLink,
+} from "../schemas/index.js";
+import {
+  ValidationError,
+  validateLearningPath,
+  validateRecalibrateAgainstGraph,
+} from "./validators.js";
+
+const DEFAULT_TIMEOUT_MS = 9000;
+
+export class InvalidTargetNodeError extends Error {
+  constructor(nodeId: string) {
+    super(`Failed node "${nodeId}" does not exist in currentNodes`);
+    this.name = "InvalidTargetNodeError";
+  }
+}
+
+export interface GeminiJsonCaller {
+  (params: {
+    model: string;
+    systemInstruction: string;
+    prompt: string;
+    responseSchema: unknown;
+    abortSignal: AbortSignal;
+  }): Promise<string>;
+}
+
+export interface CurriculumServiceOptions {
+  apiKey?: () => string | undefined;
+  timeoutMs?: number;
+  callGemini?: GeminiJsonCaller;
+}
+
+const FALLBACK_KEYWORD_RULES: Array<{
+  pathIndex: number;
+  keywords: string[];
+}> = [
+  {
+    pathIndex: 0, // Full-Stack Web Dev
+    keywords: [
+      "web",
+      "full-stack",
+      "fullstack",
+      "full stack",
+      "frontend",
+      "backend",
+      "react",
+      "node",
+      "express",
+      "javascript",
+      "typescript",
+      "html",
+      "css",
+      "sql",
+      "postgres",
+      "postgresql",
+      "api",
+      "rest",
+      "http",
+      "vite",
+      "next",
+      "software",
+      "devops",
+    ],
+  },
+  {
+    pathIndex: 1, // Machine Learning
+    keywords: [
+      "machine learning",
+      "ml",
+      "ai",
+      "artificial intelligence",
+      "deep learning",
+      "neural",
+      "pytorch",
+      "tensorflow",
+      "scikit",
+      "sklearn",
+      "pandas",
+      "numpy",
+      "python",
+      "data science",
+      "regression",
+      "classification",
+      "transformer",
+      "llm",
+      "nlp",
+      "computer vision",
+      "statistics",
+      "linear algebra",
+      "model",
+    ],
+  },
+  {
+    pathIndex: 2, // UI/UX Engineering
+    keywords: [
+      "ui",
+      "ux",
+      "ui/ux",
+      "design",
+      "figma",
+      "accessibility",
+      "a11y",
+      "wcag",
+      "typography",
+      "color",
+      "contrast",
+      "usability",
+      "prototype",
+      "prototyping",
+      "wireframe",
+      "design system",
+      "tailwind",
+      "motion",
+      "animation",
+      "layout",
+      "grid",
+      "user experience",
+      "interface",
+    ],
+  },
+];
+
+function scoreKeywords(text: string, keywords: string[], weight: number): number {
+  const lower = text.toLowerCase();
+  let score = 0;
+  for (const keyword of keywords) {
+    if (keyword.length <= 3) {
+      const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (new RegExp(`\\b${escaped}\\b`, "i").test(lower)) {
+        score += weight;
+      }
+    } else if (lower.includes(keyword)) {
+      score += weight;
+    }
+  }
+  return score;
+}
+
+export function matchFallbackPath(
+  topic: string,
+  goal = "",
+  weeklyHours?: number
+): LearningPath {
+  let bestIndex = 0;
+  let bestScore = -1;
+
+  for (const rule of FALLBACK_KEYWORD_RULES) {
+    const score =
+      scoreKeywords(topic, rule.keywords, 3) +
+      scoreKeywords(goal, rule.keywords, 1);
+    if (score > bestScore) {
+      bestScore = score;
+      bestIndex = rule.pathIndex;
+    }
+  }
+
+  const matched = FALLBACK_PATHS[bestIndex];
+  const cloned = structuredClone(matched);
+  cloned.pathId = randomUUID();
+  if (typeof weeklyHours === "number" && Number.isInteger(weeklyHours)) {
+    cloned.weeklyHours = Math.min(60, Math.max(1, weeklyHours));
+  }
+
+  return validateLearningPath(cloned);
+}
+
+function selectRemedialResources(contextText: string): ResourceLink[] {
+  const lower = contextText.toLowerCase();
+
+  if (
+    /\b(pytorch|neural|gradient|tensor|transformer|ml|regression|scikit|numpy|pandas|matrix|bayes|classification)\b/.test(
+      lower
+    )
+  ) {
+    return [
+      {
+        title: "Google Machine Learning Crash Course",
+        url: "https://developers.google.com/machine-learning/crash-course",
+        type: "course",
+      },
+      {
+        title: "scikit-learn User Guide",
+        url: "https://scikit-learn.org/stable/user_guide.html",
+        type: "docs",
+      },
+    ];
+  }
+
+  if (
+    /\b(ui|ux|design|wcag|aria|typography|contrast|figma|layout|hierarchy|usability|motion|tailwind)\b/.test(
+      lower
+    )
+  ) {
+    return [
+      {
+        title: "web.dev: Learn Design & Accessibility",
+        url: "https://web.dev/learn/design",
+        type: "course",
+      },
+      {
+        title: "W3C WAI: Accessibility Fundamentals",
+        url: "https://www.w3.org/WAI/fundamentals/accessibility-intro/",
+        type: "docs",
+      },
+    ];
+  }
+
+  return [
+    {
+      title: "MDN Web Docs: Core Developer Guides",
+      url: "https://developer.mozilla.org/en-US/docs/Learn_web_development",
+      type: "docs",
+    },
+    {
+      title: "web.dev: Modern Web Fundamentals",
+      url: "https://web.dev/learn",
+      type: "course",
+    },
+  ];
+}
+
+function makeUniqueRemedialId(
+  targetNodeId: string,
+  existingIds: Set<string>
+): string {
+  const safeBase =
+    targetNodeId
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 24) || "node";
+
+  let counter = 1;
+  while (counter < 1000) {
+    const candidate = `rem-${safeBase}-${counter}`;
+    if (!existingIds.has(candidate)) {
+      return candidate;
+    }
+    counter++;
+  }
+  return `rem-${randomUUID().slice(0, 12)}`;
+}
+
+export function buildFallbackRemedialResponse(
+  req: RecalibrateRequest,
+  targetNode: NodeSummary
+): RecalibrateResponse {
+  const existingIds = new Set(req.currentNodes.map((n) => n.id));
+  const remedialId = makeUniqueRemedialId(targetNode.id, existingIds);
+
+  const shortQuestion =
+    req.failedQuestion.length > 140
+      ? `${req.failedQuestion.slice(0, 137)}...`
+      : req.failedQuestion;
+
+  const title = `Prerequisite Review: ${targetNode.title}`.slice(0, 160);
+  const newNode: LearningNode = {
+    id: remedialId,
+    title,
+    description: `Targeted reinforcement created after missing "${shortQuestion}". Strengthen the underlying mental model for ${targetNode.title} before retrying its checkpoint.`,
+    prerequisites: [...targetNode.prerequisites],
+    estimatedHours: 1.5,
+    status: "available",
+    isRemedial: true,
+    resources: selectRemedialResources(
+      `${targetNode.title} ${req.failedQuestion}`
+    ),
+    checkpointQuiz: [
+      {
+        question: `What is the main objective before advancing into "${targetNode.title}"?`,
+        options: [
+          `Verify the core prerequisite concepts behind: ${shortQuestion}`,
+          "Skip prerequisite fundamentals and memorize syntax without context",
+          "Disable validation checks across dependent modules",
+        ],
+        correctIndex: 0,
+      },
+      {
+        question:
+          "How should you apply the curated reference guide when troubleshooting a missed concept?",
+        options: [
+          "Trace a small concrete example and verify how inputs map to expected behavior",
+          "Assume the first guess works without testing edge cases",
+          "Ignore prerequisite relationships in the graph",
+        ],
+        correctIndex: 0,
+      },
+    ],
+  };
+
+  return validateRecalibrateAgainstGraph(
+    {
+      newNode,
+      updatedPrerequisites: {
+        targetNodeId: targetNode.id,
+        addPrereqId: remedialId,
+      },
+      source: "fallback",
+    },
+    req.currentNodes,
+    req.failedNodeId
+  );
+}
+
+function defaultGeminiCallerFactory(apiKey: string): GeminiJsonCaller {
+  const ai = new GoogleGenAI({ apiKey });
+  return async ({
+    model,
+    systemInstruction,
+    prompt,
+    responseSchema,
+    abortSignal,
+  }) => {
+    const response = await ai.models.generateContent({
+      model,
+      contents: prompt,
+      config: {
+        systemInstruction,
+        responseMimeType: "application/json",
+        responseSchema: responseSchema as never,
+        temperature: 0.2,
+        abortSignal,
+      },
+    });
+    return response.text ?? "";
+  };
+}
+
+function isAbortOrTimeoutError(err: unknown, signal: AbortSignal): boolean {
+  if (signal.aborted) {
+    return true;
+  }
+  if (err instanceof Error) {
+    return (
+      err.name === "AbortError" ||
+      err.name === "TimeoutError" ||
+      /aborted|timeout/i.test(err.message)
+    );
+  }
+  return false;
+}
+
+function isRateLimitOrUpstreamUnavailable(err: unknown): boolean {
+  if (!err || typeof err !== "object") {
+    return false;
+  }
+  const record = err as { status?: unknown; code?: unknown; message?: unknown };
+  if (record.status === 429 || record.code === 429) {
+    return true;
+  }
+  if (typeof record.message === "string") {
+    return /\b429\b|resource_exhausted|rate limit|quota|ECONNREFUSED|ENOTFOUND|fetch failed/i.test(
+      record.message
+    );
+  }
+  return false;
+}
+
+async function runWithTimeout<T>(
+  timeoutMs: number,
+  controller: AbortController,
+  task: (signal: AbortSignal) => Promise<T>
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const timeoutPromise = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      const timeoutErr = new Error(
+        `Gemini request timed out after ${timeoutMs}ms`
+      );
+      timeoutErr.name = "AbortError";
+      controller.abort(timeoutErr);
+      reject(timeoutErr);
+    }, timeoutMs);
+  });
+
+  try {
+    return await Promise.race([task(controller.signal), timeoutPromise]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
+
+function normalizeGeneratedPathCandidate(
+  raw: unknown,
+  req: GenerateRequest
+): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return raw;
+  }
+  const obj = raw as Record<string, unknown>;
+  const rawNodes = Array.isArray(obj.nodes)
+    ? obj.nodes.map((node) => {
+        if (!node || typeof node !== "object" || Array.isArray(node)) {
+          return node;
+        }
+        const n = node as Record<string, unknown>;
+        const prereqs = Array.isArray(n.prerequisites) ? n.prerequisites : [];
+        return {
+          ...n,
+          isRemedial: false,
+          status: prereqs.length === 0 ? "available" : "locked",
+        };
+      })
+    : obj.nodes;
+
+  return {
+    ...obj,
+    pathId: randomUUID(),
+    topic: req.topic,
+    level: req.level,
+    goal: req.goal,
+    weeklyHours: req.weeklyHours,
+    nodes: rawNodes,
+  };
+}
+
+function formatValidationHint(err: unknown): string {
+  if (err instanceof ValidationError) {
+    return err.issues.slice(0, 5).join("; ") || err.message;
+  }
+  if (err instanceof Error) {
+    return err.message;
+  }
+  return "Malformed JSON output";
+}
+
+export function createCurriculumService(
+  options: CurriculumServiceOptions = {}
+) {
+  const getApiKey = options.apiKey ?? (() => process.env.GEMINI_API_KEY?.trim());
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+
+  function resolveCaller(): GeminiJsonCaller | null {
+    if (options.callGemini) {
+      return options.callGemini;
+    }
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      return null;
+    }
+    return defaultGeminiCallerFactory(apiKey);
+  }
+
+  async function generatePath(req: GenerateRequest): Promise<GenerateResponse> {
+    const caller = resolveCaller();
+    if (!caller) {
+      return {
+        path: matchFallbackPath(req.topic, req.goal, req.weeklyHours),
+        source: "fallback",
+      };
+    }
+
+    const model = resolveGeminiModel();
+    let retryHint: string | undefined;
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const controller = new AbortController();
+      try {
+        const rawText = await runWithTimeout(
+          timeoutMs,
+          controller,
+          (signal) =>
+            caller({
+              model,
+              systemInstruction: GENERATE_SYSTEM_INSTRUCTION,
+              prompt: buildGeneratePrompt(req, retryHint),
+              responseSchema: GENERATE_RESPONSE_SCHEMA,
+              abortSignal: signal,
+            })
+        );
+
+        if (!rawText || !rawText.trim()) {
+          throw new ValidationError("Gemini returned empty response", [
+            "Empty response body",
+          ]);
+        }
+
+        const parsedJson: unknown = JSON.parse(rawText);
+        const normalized = normalizeGeneratedPathCandidate(parsedJson, req);
+        const validated = validateLearningPath(normalized);
+
+        if (validated.nodes.length < 6 || validated.nodes.length > 14) {
+          throw new ValidationError(
+            "Generated learning path module count out of bounds",
+            [
+              `Expected 6 to 14 modules, received ${validated.nodes.length}`,
+            ]
+          );
+        }
+
+        return {
+          path: validated,
+          source: "live",
+        };
+      } catch (err: unknown) {
+        if (
+          isAbortOrTimeoutError(err, controller.signal) ||
+          isRateLimitOrUpstreamUnavailable(err)
+        ) {
+          break;
+        }
+        // Invalid JSON / Zod / DAG / URL / node-count error: retry ONCE, then fall back.
+        retryHint = formatValidationHint(err);
+      }
+    }
+
+    return {
+      path: matchFallbackPath(req.topic, req.goal, req.weeklyHours),
+      source: "fallback",
+    };
+  }
+
+  async function recalibratePath(
+    req: RecalibrateRequest
+  ): Promise<RecalibrateResponse> {
+    const targetNode = req.currentNodes.find(
+      (node) => node.id === req.failedNodeId
+    );
+    if (!targetNode) {
+      throw new InvalidTargetNodeError(req.failedNodeId);
+    }
+
+    const caller = resolveCaller();
+    if (!caller) {
+      return buildFallbackRemedialResponse(req, targetNode);
+    }
+
+    const model = resolveGeminiModel();
+    let retryHint: string | undefined;
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const controller = new AbortController();
+      try {
+        const rawText = await runWithTimeout(
+          timeoutMs,
+          controller,
+          (signal) =>
+            caller({
+              model,
+              systemInstruction: RECALIBRATE_SYSTEM_INSTRUCTION,
+              prompt: buildRecalibratePrompt(
+                req,
+                targetNode.prerequisites,
+                retryHint
+              ),
+              responseSchema: RECALIBRATE_RESPONSE_SCHEMA,
+              abortSignal: signal,
+            })
+        );
+
+        if (!rawText || !rawText.trim()) {
+          throw new ValidationError("Gemini returned empty recalibration output", [
+            "Empty response body",
+          ]);
+        }
+
+        const parsedJson: unknown = JSON.parse(rawText);
+        if (
+          !parsedJson ||
+          typeof parsedJson !== "object" ||
+          Array.isArray(parsedJson)
+        ) {
+          throw new ValidationError("Gemini recalibration output is not an object", [
+            "Expected JSON object",
+          ]);
+        }
+
+        const candidate = {
+          ...(parsedJson as Record<string, unknown>),
+          source: "live" as const,
+        };
+
+        const validated = validateRecalibrateAgainstGraph(
+          candidate,
+          req.currentNodes,
+          req.failedNodeId
+        );
+
+        return validated;
+      } catch (err: unknown) {
+        if (
+          isAbortOrTimeoutError(err, controller.signal) ||
+          isRateLimitOrUpstreamUnavailable(err)
+        ) {
+          break;
+        }
+        retryHint = formatValidationHint(err);
+      }
+    }
+
+    return buildFallbackRemedialResponse(req, targetNode);
+  }
+
+  return {
+    generatePath,
+    recalibratePath,
+  };
+}
+
+export type CurriculumService = ReturnType<typeof createCurriculumService>;
