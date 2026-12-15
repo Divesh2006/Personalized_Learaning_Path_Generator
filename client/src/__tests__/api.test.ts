@@ -116,4 +116,38 @@ describe("client API wrappers", () => {
     });
     expect(res.newNode.id).toBe("rem-n1-1");
   });
+
+  it("retries once on transient fetch failure and reports an actionable ApiClientError when server is unreachable", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: "ok",
+          timestamp: "2026-12-15T00:00:00.000Z",
+          version: "1.0.0",
+          geminiConfigured: false,
+        }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const recovered = await fetchHealth();
+    expect(recovered.status).toBe("ok");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))
+    );
+    await expect(
+      generateLearningPath({
+        topic: "React",
+        level: "beginner",
+        goal: "Build UI",
+        weeklyHours: 6,
+      })
+    ).rejects.toThrow(/npm run dev/i);
+  });
 });

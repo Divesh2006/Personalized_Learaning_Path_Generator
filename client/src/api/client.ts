@@ -11,6 +11,8 @@ import {
   type RecalibrateResponse,
 } from "@plpg/shared";
 
+const TRANSIENT_RETRY_DELAY_MS = 350;
+
 export class ApiClientError extends Error {
   public readonly status: number;
 
@@ -34,17 +36,74 @@ async function parseErrorMessage(response: Response): Promise<string> {
       return body.error;
     }
   } catch {
-    // Ignore non-JSON error responses.
+    // Non-JSON responses (e.g. Vite proxy ECONNREFUSED 500/502) fall through cleanly.
+  }
+
+  if (response.status >= 500) {
+    return `API server unavailable (HTTP ${response.status}). Make sure the backend is running via "npm run dev" (port 3001).`;
   }
   return `Request failed with status ${response.status}`;
 }
 
-export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
-  const response = await fetch("/api/health", {
-    method: "GET",
-    headers: { Accept: "application/json" },
-    signal,
+function isAbortError(err: unknown): boolean {
+  return (
+    (err instanceof DOMException && err.name === "AbortError") ||
+    (err instanceof Error && err.name === "AbortError")
+  );
+}
+
+function sleepWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0 || signal?.aborted) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true }
+    );
   });
+}
+
+async function fetchWithRetry(
+  url: string,
+  init: RequestInit
+): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (err: unknown) {
+    if (isAbortError(err) || init.signal?.aborted) {
+      throw err;
+    }
+    // Survive a brief dev-server reload or transient socket reset by retrying once.
+    await sleepWithSignal(TRANSIENT_RETRY_DELAY_MS, init.signal ?? undefined);
+    if (init.signal?.aborted) {
+      throw err;
+    }
+    try {
+      return await fetch(url, init);
+    } catch (retryErr: unknown) {
+      if (isAbortError(retryErr)) {
+        throw retryErr;
+      }
+      throw new ApiClientError(
+        `Cannot reach API server at ${url}. Start the full app with "npm run dev" so the Express server runs on port 3001.`,
+        0
+      );
+    }
+  }
+}
+
+async function requestJson<T>(
+  url: string,
+  init: RequestInit,
+  validate: (payload: unknown) => T
+): Promise<T> {
+  const response = await fetchWithRetry(url, init);
 
   if (!response.ok) {
     throw new ApiClientError(
@@ -54,7 +113,19 @@ export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse>
   }
 
   const data: unknown = await response.json();
-  return HealthResponseSchema.parse(data);
+  return validate(data);
+}
+
+export async function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
+  return requestJson(
+    "/api/health",
+    {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal,
+    },
+    (data) => HealthResponseSchema.parse(data)
+  );
 }
 
 export async function generateLearningPath(
@@ -62,25 +133,19 @@ export async function generateLearningPath(
   signal?: AbortSignal
 ): Promise<GenerateResponse> {
   const validatedBody = GenerateRequestSchema.parse(input);
-  const response = await fetch("/api/generate", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
+  return requestJson(
+    "/api/generate",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(validatedBody),
+      signal,
     },
-    body: JSON.stringify(validatedBody),
-    signal,
-  });
-
-  if (!response.ok) {
-    throw new ApiClientError(
-      await parseErrorMessage(response),
-      response.status
-    );
-  }
-
-  const data: unknown = await response.json();
-  return GenerateResponseSchema.parse(data);
+    (data) => GenerateResponseSchema.parse(data)
+  );
 }
 
 export async function recalibrateLearningPath(
@@ -88,23 +153,17 @@ export async function recalibrateLearningPath(
   signal?: AbortSignal
 ): Promise<RecalibrateResponse> {
   const validatedBody = RecalibrateRequestSchema.parse(input);
-  const response = await fetch("/api/recalibrate", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
+  return requestJson(
+    "/api/recalibrate",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(validatedBody),
+      signal,
     },
-    body: JSON.stringify(validatedBody),
-    signal,
-  });
-
-  if (!response.ok) {
-    throw new ApiClientError(
-      await parseErrorMessage(response),
-      response.status
-    );
-  }
-
-  const data: unknown = await response.json();
-  return RecalibrateResponseSchema.parse(data);
+    (data) => RecalibrateResponseSchema.parse(data)
+  );
 }
