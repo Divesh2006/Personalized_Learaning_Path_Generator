@@ -15,7 +15,8 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "paths": {
-      "@plpg/shared": ["../shared/src/index.ts"]
+      "@plpg/shared": ["../shared/src/index.ts"],
+      "@plpg/shared/iconSlugs": ["../shared/src/iconSlugs.ts"]
     }
   },
   "include": ["src"]

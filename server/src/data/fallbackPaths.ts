@@ -6,6 +6,8 @@ export const FULL_STACK_WEB_DEV_PATH: LearningPath = {
   level: "beginner",
   goal: "Build, validate, and deploy a modern full-stack TypeScript web application.",
   weeklyHours: 10,
+  iconKey: "typescript",
+  category: "framework",
   nodes: [
     {
       id: "fs-1",
@@ -16,6 +18,8 @@ export const FULL_STACK_WEB_DEV_PATH: LearningPath = {
       estimatedHours: 3,
       status: "available",
       isRemedial: false,
+      iconKey: "html5",
+      category: "language",
       resources: [
         {
           title: "MDN Web Docs: HTML Foundations",
@@ -63,6 +67,8 @@ export const FULL_STACK_WEB_DEV_PATH: LearningPath = {
       estimatedHours: 5,
       status: "available",
       isRemedial: false,
+      iconKey: "javascript",
+      category: "language",
       resources: [
         {
           title: "MDN Web Docs: JavaScript Guide",
@@ -114,6 +120,8 @@ export const FULL_STACK_WEB_DEV_PATH: LearningPath = {
       estimatedHours: 4,
       status: "locked",
       isRemedial: false,
+      iconKey: "css",
+      category: "language",
       resources: [
         {
           title: "web.dev: Learn CSS",
@@ -165,6 +173,8 @@ export const FULL_STACK_WEB_DEV_PATH: LearningPath = {
       estimatedHours: 4,
       status: "locked",
       isRemedial: false,
+      iconKey: "mdnwebdocs",
+      category: "framework",
       resources: [
         {
           title: "MDN Web Docs: Using the Fetch API",
@@ -212,6 +222,8 @@ export const FULL_STACK_WEB_DEV_PATH: LearningPath = {
       estimatedHours: 5,
       status: "locked",
       isRemedial: false,
+      iconKey: "nodedotjs",
+      category: "framework",
       resources: [
         {
           title: "Node.js Official Learn Guide",
@@ -259,6 +271,8 @@ export const FULL_STACK_WEB_DEV_PATH: LearningPath = {
       estimatedHours: 4,
       status: "locked",
       isRemedial: false,
+      iconKey: "typescript",
+      category: "language",
       resources: [
         {
           title: "TypeScript Handbook",
@@ -306,6 +320,8 @@ export const FULL_STACK_WEB_DEV_PATH: LearningPath = {
       estimatedHours: 5,
       status: "locked",
       isRemedial: false,
+      iconKey: "postgresql",
+      category: "data",
       resources: [
         {
           title: "PostgreSQL Official Tutorial",
@@ -357,6 +373,8 @@ export const FULL_STACK_WEB_DEV_PATH: LearningPath = {
       estimatedHours: 6,
       status: "locked",
       isRemedial: false,
+      iconKey: "react",
+      category: "framework",
       resources: [
         {
           title: "React Official Learn Documentation",
@@ -408,6 +426,8 @@ export const FULL_STACK_WEB_DEV_PATH: LearningPath = {
       estimatedHours: 4,
       status: "locked",
       isRemedial: false,
+      iconKey: "owasp",
+      category: "security",
       resources: [
         {
           title: "OWASP Top 10 Web Application Security Risks",
@@ -459,6 +479,8 @@ export const FULL_STACK_WEB_DEV_PATH: LearningPath = {
       estimatedHours: 4,
       status: "locked",
       isRemedial: false,
+      iconKey: "vite",
+      category: "devops",
       resources: [
         {
           title: "Vite: Building for Production",
@@ -510,6 +532,8 @@ export const MACHINE_LEARNING_PATH: LearningPath = {
   level: "intermediate",
   goal: "Design, evaluate, and deploy reliable supervised and neural ML models.",
   weeklyHours: 8,
+  iconKey: "pytorch",
+  category: "ml",
   nodes: [
     {
       id: "ml-1",
@@ -520,6 +544,8 @@ export const MACHINE_LEARNING_PATH: LearningPath = {
       estimatedHours: 4,
       status: "available",
       isRemedial: false,
+      iconKey: "numpy",
+      category: "ml",
       resources: [
         {
           title: "NumPy: The Absolute Basics for Beginners",
@@ -567,6 +593,7 @@ export const MACHINE_LEARNING_PATH: LearningPath = {
       estimatedHours: 5,
       status: "available",
       isRemedial: false,
+      category: "ml",
       resources: [
         {
           title: "Google Machine Learning Crash Course",
@@ -614,6 +641,8 @@ export const MACHINE_LEARNING_PATH: LearningPath = {
       estimatedHours: 4,
       status: "locked",
       isRemedial: false,
+      iconKey: "pandas",
+      category: "data",
       resources: [
         {
           title: "pandas: 10 Minutes to pandas",
@@ -665,6 +694,7 @@ export const MACHINE_LEARNING_PATH: LearningPath = {
       estimatedHours: 4,
       status: "locked",
       isRemedial: false,
+      category: "ml",
       resources: [
         {
           title: "Google ML Crash Course: Descending into ML",
@@ -716,6 +746,8 @@ export const MACHINE_LEARNING_PATH: LearningPath = {
       estimatedHours: 5,
       status: "locked",
       isRemedial: false,
+      iconKey: "scikitlearn",
+      category: "ml",
       resources: [
         {
           title: "scikit-learn: Linear Models",
@@ -767,6 +799,8 @@ export const MACHINE_LEARNING_PATH: LearningPath = {
       estimatedHours: 5,
       status: "locked",
       isRemedial: false,
+      iconKey: "scikitlearn",
+      category: "ml",
       resources: [
         {
           title: "scikit-learn: Ensemble Methods",
@@ -814,6 +848,8 @@ export const MACHINE_LEARNING_PATH: LearningPath = {
       estimatedHours: 4,
       status: "locked",
       isRemedial: false,
+      iconKey: "scikitlearn",
+      category: "ml",
       resources: [
         {
           title: "scikit-learn: Cross-Validation",
@@ -865,6 +901,8 @@ export const MACHINE_LEARNING_PATH: LearningPath = {
       estimatedHours: 6,
       status: "locked",
       isRemedial: false,
+      iconKey: "pytorch",
+      category: "ml",
       resources: [
         {
           title: "PyTorch Tutorials: Learn the Basics",
@@ -916,6 +954,8 @@ export const MACHINE_LEARNING_PATH: LearningPath = {
       estimatedHours: 6,
       status: "locked",
       isRemedial: false,
+      iconKey: "pytorch",
+      category: "ml",
       resources: [
         {
           title: "PyTorch: Transformer Layers Documentation",
@@ -967,6 +1007,8 @@ export const MACHINE_LEARNING_PATH: LearningPath = {
       estimatedHours: 4,
       status: "locked",
       isRemedial: false,
+      iconKey: "mlflow",
+      category: "devops",
       resources: [
         {
           title: "PyTorch: Saving and Loading Models",
@@ -1014,6 +1056,8 @@ export const UI_UX_ENGINEERING_PATH: LearningPath = {
   level: "beginner",
   goal: "Craft accessible, intentional interfaces and design systems in React & CSS.",
   weeklyHours: 6,
+  iconKey: "figma",
+  category: "design",
   nodes: [
     {
       id: "ux-1",
@@ -1024,6 +1068,8 @@ export const UI_UX_ENGINEERING_PATH: LearningPath = {
       estimatedHours: 3,
       status: "available",
       isRemedial: false,
+      iconKey: "materialdesign",
+      category: "design",
       resources: [
         {
           title: "Material Design 3: Layout Foundations",
@@ -1075,6 +1121,7 @@ export const UI_UX_ENGINEERING_PATH: LearningPath = {
       estimatedHours: 3,
       status: "available",
       isRemedial: false,
+      category: "design",
       resources: [
         {
           title: "web.dev: Typography & Readability",
@@ -1122,6 +1169,7 @@ export const UI_UX_ENGINEERING_PATH: LearningPath = {
       estimatedHours: 4,
       status: "locked",
       isRemedial: false,
+      category: "concept",
       resources: [
         {
           title: "Nielsen Norman Group: 10 Usability Heuristics",
@@ -1173,6 +1221,7 @@ export const UI_UX_ENGINEERING_PATH: LearningPath = {
       estimatedHours: 4,
       status: "locked",
       isRemedial: false,
+      category: "design",
       resources: [
         {
           title: "W3C WAI: Accessibility Fundamentals",
@@ -1224,6 +1273,8 @@ export const UI_UX_ENGINEERING_PATH: LearningPath = {
       estimatedHours: 4,
       status: "locked",
       isRemedial: false,
+      iconKey: "figma",
+      category: "design",
       resources: [
         {
           title: "Figma Help Center: Guide to Prototyping",
@@ -1275,6 +1326,8 @@ export const UI_UX_ENGINEERING_PATH: LearningPath = {
       estimatedHours: 4,
       status: "locked",
       isRemedial: false,
+      iconKey: "tailwindcss",
+      category: "design",
       resources: [
         {
           title: "Tailwind CSS Official Documentation",
@@ -1322,6 +1375,8 @@ export const UI_UX_ENGINEERING_PATH: LearningPath = {
       estimatedHours: 3,
       status: "locked",
       isRemedial: false,
+      iconKey: "framer",
+      category: "design",
       resources: [
         {
           title: "web.dev: CSS and JavaScript Animations Guide",
@@ -1373,6 +1428,7 @@ export const UI_UX_ENGINEERING_PATH: LearningPath = {
       estimatedHours: 4,
       status: "locked",
       isRemedial: false,
+      category: "design",
       resources: [
         {
           title: "Nielsen Norman Group: Usability Testing 101",
@@ -1420,6 +1476,8 @@ export const UI_UX_ENGINEERING_PATH: LearningPath = {
       estimatedHours: 5,
       status: "locked",
       isRemedial: false,
+      iconKey: "react",
+      category: "framework",
       resources: [
         {
           title: "React: Thinking in React",

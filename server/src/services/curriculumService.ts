@@ -10,21 +10,26 @@ import {
   buildRecalibratePrompt,
   resolveGeminiModel,
 } from "../prompts/syllabus.js";
-import type {
-  GenerateRequest,
-  GenerateResponse,
-  LearningNode,
-  LearningPath,
-  NodeSummary,
-  RecalibrateRequest,
-  RecalibrateResponse,
-  ResourceLink,
+import {
+  inferTopicCategory,
+  resolveIconKey,
+  type GenerateRequest,
+  type GenerateResponse,
+  type LearningNode,
+  type LearningPath,
+  type NodeSummary,
+  type RecalibrateRequest,
+  type RecalibrateResponse,
+  type ResourceLink,
 } from "../schemas/index.js";
+
+export { resolveIconKey };
 import {
   ValidationError,
   validateLearningPath,
   validateRecalibrateAgainstGraph,
 } from "./validators.js";
+import { createPapersService, type PapersService } from "./papersService.js";
 
 const DEFAULT_TIMEOUT_MS = 9000;
 
@@ -49,6 +54,7 @@ export interface CurriculumServiceOptions {
   apiKey?: () => string | undefined;
   timeoutMs?: number;
   callGemini?: GeminiJsonCaller;
+  papersService?: PapersService;
 }
 
 const FALLBACK_KEYWORD_RULES: Array<{
@@ -275,6 +281,10 @@ export function buildFallbackRemedialResponse(
       : req.failedQuestion;
 
   const title = `Prerequisite Review: ${targetNode.title}`.slice(0, 160);
+  const remedialContext = `${targetNode.title} ${req.failedQuestion}`;
+  const remedialIconKey = resolveIconKey(title, req.failedQuestion);
+  const remedialCategory = inferTopicCategory(targetNode.title, req.failedQuestion);
+
   const newNode: LearningNode = {
     id: remedialId,
     title,
@@ -283,9 +293,9 @@ export function buildFallbackRemedialResponse(
     estimatedHours: 1.5,
     status: "available",
     isRemedial: true,
-    resources: selectRemedialResources(
-      `${targetNode.title} ${req.failedQuestion}`
-    ),
+    ...(remedialIconKey ? { iconKey: remedialIconKey } : {}),
+    category: remedialCategory,
+    resources: selectRemedialResources(remedialContext),
     checkpointQuiz: [
       {
         question: `What is the main objective before advancing into "${targetNode.title}"?`,
@@ -438,6 +448,33 @@ function normalizeGeneratedPathCandidate(
   };
 }
 
+function enrichNodeIconMetadata(
+  node: LearningNode,
+  fallbackContext?: string | null
+): LearningNode {
+  const iconKey = node.iconKey ?? resolveIconKey(node.title, fallbackContext);
+  const category = node.category ?? inferTopicCategory(node.title, fallbackContext);
+  return {
+    ...node,
+    ...(iconKey ? { iconKey } : {}),
+    category,
+  };
+}
+
+function enrichPathIconMetadata(
+  path: LearningPath,
+  req: GenerateRequest
+): LearningPath {
+  const pathIconKey = path.iconKey ?? resolveIconKey(path.topic, req.goal);
+  const pathCategory = path.category ?? inferTopicCategory(path.topic, req.goal);
+  return {
+    ...path,
+    ...(pathIconKey ? { iconKey: pathIconKey } : {}),
+    category: pathCategory,
+    nodes: path.nodes.map((node) => enrichNodeIconMetadata(node, req.topic)),
+  };
+}
+
 function formatValidationHint(err: unknown): string {
   if (err instanceof ValidationError) {
     return err.issues.slice(0, 5).join("; ") || err.message;
@@ -453,6 +490,9 @@ export function createCurriculumService(
 ) {
   const getApiKey = options.apiKey ?? (() => process.env.GEMINI_API_KEY?.trim());
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const papersService =
+    options.papersService ??
+    (process.env.VITEST ? undefined : createPapersService());
 
   function resolveCaller(): GeminiJsonCaller | null {
     if (options.callGemini) {
@@ -465,11 +505,31 @@ export function createCurriculumService(
     return defaultGeminiCallerFactory(apiKey);
   }
 
+  async function maybeEnrichWithPapers(
+    path: LearningPath,
+    req: GenerateRequest
+  ): Promise<LearningPath> {
+    if (!papersService) {
+      return path;
+    }
+    try {
+      const enriched = await papersService.enrichPath(path, req.goal, req.level);
+      return validateLearningPath(enriched);
+    } catch {
+      return path;
+    }
+  }
+
   async function generatePath(req: GenerateRequest): Promise<GenerateResponse> {
     const caller = resolveCaller();
     if (!caller) {
+      const fallbackPath = matchFallbackPath(
+        req.topic,
+        req.goal,
+        req.weeklyHours
+      );
       return {
-        path: matchFallbackPath(req.topic, req.goal, req.weeklyHours),
+        path: await maybeEnrichWithPapers(fallbackPath, req),
         source: "fallback",
       };
     }
@@ -512,8 +572,12 @@ export function createCurriculumService(
           );
         }
 
+        const iconEnriched = validateLearningPath(
+          enrichPathIconMetadata(validated, req)
+        );
+
         return {
-          path: validated,
+          path: await maybeEnrichWithPapers(iconEnriched, req),
           source: "live",
         };
       } catch (err: unknown) {
@@ -528,8 +592,13 @@ export function createCurriculumService(
       }
     }
 
+    const fallbackPath = matchFallbackPath(
+      req.topic,
+      req.goal,
+      req.weeklyHours
+    );
     return {
-      path: matchFallbackPath(req.topic, req.goal, req.weeklyHours),
+      path: await maybeEnrichWithPapers(fallbackPath, req),
       source: "fallback",
     };
   }
@@ -600,7 +669,13 @@ export function createCurriculumService(
           req.failedNodeId
         );
 
-        return validated;
+        return {
+          ...validated,
+          newNode: enrichNodeIconMetadata(
+            validated.newNode,
+            `${targetNode.title} ${req.failedQuestion}`
+          ),
+        };
       } catch (err: unknown) {
         if (
           isAbortOrTimeoutError(err, controller.signal) ||

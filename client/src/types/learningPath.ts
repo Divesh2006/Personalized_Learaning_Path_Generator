@@ -7,6 +7,7 @@ export type {
   LearningPath,
   NodeStatus,
   NodeSummary,
+  Paper,
   Quiz,
   QuizQuestion,
   RecalibrateRequest,

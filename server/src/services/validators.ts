@@ -116,6 +116,21 @@ function collectNodeSemanticIssues(
     }
   }
 
+  for (const paper of node.papers ?? []) {
+    try {
+      const parsedUrl = new URL(paper.url);
+      if (parsedUrl.protocol !== "https:" || !parsedUrl.hostname) {
+        issues.push(
+          `Node "${node.id}" paper "${paper.title}" must use https://`
+        );
+      }
+    } catch {
+      issues.push(
+        `Node "${node.id}" paper "${paper.title}" has invalid URL`
+      );
+    }
+  }
+
   for (const [qIndex, question] of node.checkpointQuiz.entries()) {
     if (
       !Number.isInteger(question.correctIndex) ||

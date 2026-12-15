@@ -1,45 +1,20 @@
 import { AlertCircle, ArrowRight, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
+import { PRESET_TOPICS } from "../data/presets.ts";
+import { TopicIcon, resolveIconSlugFromText } from "../icons/index.ts";
+import type { UiTheme } from "../scene/themePalette.ts";
 import type { GenerateRequest, SkillLevel } from "../types/learningPath.ts";
 
 export interface OnboardingFormProps {
   isGenerating: boolean;
   error: string | null;
   canDismiss: boolean;
+  theme: UiTheme;
+  onChangeTheme: (theme: UiTheme) => void;
   onGenerate: (input: GenerateRequest) => Promise<unknown>;
   onDismiss?: () => void;
   onClearError: () => void;
 }
-
-const PRESET_TOPICS: Array<{
-  label: string;
-  topic: string;
-  level: SkillLevel;
-  weeklyHours: number;
-  goal: string;
-}> = [
-  {
-    label: "Full-Stack Web Dev",
-    topic: "Full-Stack Web Dev",
-    level: "beginner",
-    weeklyHours: 10,
-    goal: "Build, validate, and deploy a full-stack TypeScript web application.",
-  },
-  {
-    label: "Machine Learning",
-    topic: "Machine Learning",
-    level: "intermediate",
-    weeklyHours: 8,
-    goal: "Design, evaluate, and serve supervised and neural ML models.",
-  },
-  {
-    label: "UI/UX Engineering",
-    topic: "UI/UX Engineering",
-    level: "beginner",
-    weeklyHours: 6,
-    goal: "Craft accessible interfaces and design systems with React and CSS.",
-  },
-];
 
 const LEVELS: Array<{ value: SkillLevel; label: string }> = [
   { value: "beginner", label: "Beginner" },
@@ -51,6 +26,8 @@ export function OnboardingForm({
   isGenerating,
   error,
   canDismiss,
+  theme,
+  onChangeTheme,
   onGenerate,
   onDismiss,
   onClearError,
@@ -60,6 +37,9 @@ export function OnboardingForm({
   const [weeklyHours, setWeeklyHours] = useState(8);
   const [goal, setGoal] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
+
+  const isOpenCode = theme === "opencode";
+  const matchedTopicSlug = resolveIconSlugFromText(topic);
 
   useEffect(() => {
     if (!canDismiss || !onDismiss) return;
@@ -117,58 +97,134 @@ export function OnboardingForm({
   const activeError = validationError ?? error;
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#F4F4F5]/90 p-4 sm:p-6 overflow-y-auto">
+    <div
+      className={`fixed inset-0 z-30 flex items-center justify-center p-4 sm:p-6 overflow-y-auto ${
+        isOpenCode ? "bg-[#201d1d]/95" : "bg-[#F4F4F5]/90"
+      }`}
+    >
       <section
         aria-labelledby="onboarding-title"
-        className="relative w-full max-w-2xl rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 shadow-sm"
+        className={`relative w-full max-w-2xl border p-6 sm:p-8 ${
+          isOpenCode
+            ? "rounded-[4px] border-[#646262] bg-[#201d1d] text-[#fdfcfc]"
+            : "rounded-2xl border-zinc-200 bg-white text-[#18181B] shadow-sm"
+        }`}
       >
         <div className="flex items-start justify-between gap-4">
           <div>
             <h1
               id="onboarding-title"
-              className="text-2xl font-medium tracking-tight text-[#18181B]"
+              className={`tracking-tight ${
+                isOpenCode
+                  ? "text-2xl sm:text-3xl font-bold leading-snug text-[#fdfcfc]"
+                  : "text-2xl font-medium text-[#18181B]"
+              }`}
             >
               Personalized Learning Path Generator
             </h1>
-            <p className="mt-1.5 text-sm text-zinc-600 max-w-xl">
+            <p
+              className={`mt-1.5 text-sm max-w-xl ${
+                isOpenCode ? "text-[#9a9898]" : "text-zinc-600"
+              }`}
+            >
               Map any technical subject into a prerequisite-ordered 3D skill
               graph with checkpoint quizzes and adaptive remedial modules.
             </p>
           </div>
-          {canDismiss && onDismiss && (
-            <button
-              type="button"
-              onClick={onDismiss}
-              disabled={isGenerating}
-              aria-label="Close new path form"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 hover:bg-zinc-50 hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-[#2563EB] disabled:opacity-50"
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div
+              role="group"
+              aria-label="Theme"
+              className={`flex items-center border p-0.5 ${
+                isOpenCode
+                  ? "rounded-[4px] border-[#646262] bg-[#302c2c]"
+                  : "rounded-lg border-zinc-200 bg-[#F4F4F5]"
+              }`}
             >
-              <X className="h-4 w-4" strokeWidth={1.5} />
-            </button>
-          )}
+              <button
+                type="button"
+                onClick={() => onChangeTheme("opencode")}
+                className={`px-2 py-1 text-[11px] font-medium transition-colors duration-150 ${
+                  isOpenCode
+                    ? "rounded-[2px] bg-[#201d1d] text-[#fdfcfc]"
+                    : "rounded-md text-zinc-600 hover:text-[#18181B]"
+                }`}
+              >
+                OpenCode
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeTheme("studio")}
+                className={`px-2 py-1 text-[11px] font-medium transition-colors duration-150 ${
+                  !isOpenCode
+                    ? "rounded-md bg-white text-[#18181B] shadow-xs"
+                    : "rounded-[2px] text-[#9a9898] hover:text-[#fdfcfc]"
+                }`}
+              >
+                Studio
+              </button>
+            </div>
+
+            {canDismiss && onDismiss && (
+              <button
+                type="button"
+                onClick={onDismiss}
+                disabled={isGenerating}
+                aria-label="Close new path form"
+                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center border focus-visible:outline-2 disabled:opacity-50 ${
+                  isOpenCode
+                    ? "rounded-[4px] border-[#646262] text-[#9a9898] hover:bg-[#302c2c] hover:text-[#fdfcfc] focus-visible:outline-[#007aff]"
+                    : "rounded-lg border-zinc-200 text-zinc-600 hover:bg-zinc-50 hover:text-[#18181B] focus-visible:outline-[#2563EB]"
+                }`}
+              >
+                <X className="h-4 w-4" strokeWidth={1.5} />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Quick presets for instant live demonstration */}
         <div className="mt-6">
-          <span className="block text-xs font-medium text-zinc-500">
+          <span
+            className={`block text-xs font-medium ${
+              isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
+            }`}
+          >
             Quick templates
           </span>
           <div className="mt-2 flex flex-wrap gap-2">
-            {PRESET_TOPICS.map((preset) => (
-              <button
-                key={preset.label}
-                type="button"
-                disabled={isGenerating}
-                onClick={() => applyPreset(preset)}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[#2563EB] ${
-                  topic === preset.topic
-                    ? "border-[#2563EB] bg-blue-50/70 text-[#2563EB]"
-                    : "border-zinc-200 bg-[#F4F4F5] text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100"
-                }`}
-              >
-                {preset.label}
-              </button>
-            ))}
+            {PRESET_TOPICS.map((preset) => {
+              const active = topic === preset.topic;
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  disabled={isGenerating}
+                  onClick={() => applyPreset(preset)}
+                  className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-2 ${
+                    isOpenCode
+                      ? active
+                        ? "rounded-[4px] border-[#007aff] bg-[#302c2c] text-[#fdfcfc] focus-visible:outline-[#007aff]"
+                        : "rounded-[4px] border-[#646262] bg-[#302c2c] text-[#9a9898] hover:text-[#fdfcfc] focus-visible:outline-[#007aff]"
+                      : active
+                        ? "rounded-lg border-[#2563EB] bg-blue-50/70 text-[#2563EB] focus-visible:outline-[#2563EB]"
+                        : "rounded-lg border-zinc-200 bg-[#F4F4F5] text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100 focus-visible:outline-[#2563EB]"
+                  }`}
+                >
+                  <TopicIcon
+                    slug={preset.iconKey}
+                    title={preset.label}
+                    category={preset.category}
+                    size={14}
+                    surfaceHex={
+                      isOpenCode ? "#302c2c" : active ? "#EFF6FF" : "#F4F4F5"
+                    }
+                  />
+                  <span>{preset.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -177,36 +233,68 @@ export function OnboardingForm({
             <div className="flex items-baseline justify-between gap-2">
               <label
                 htmlFor="topic-input"
-                className="block text-sm font-medium text-[#18181B]"
+                className={`block text-sm font-medium ${
+                  isOpenCode ? "text-[#fdfcfc]" : "text-[#18181B]"
+                }`}
               >
                 Subject or topic
               </label>
-              <span className="font-mono text-xs text-zinc-500 tabular-nums">
+              <span
+                className={`font-mono text-xs tabular-nums ${
+                  isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
+                }`}
+              >
                 {topic.length}/100
               </span>
             </div>
-            <input
-              id="topic-input"
-              type="text"
-              required
-              maxLength={100}
-              disabled={isGenerating}
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-              placeholder="Distributed Systems"
-              className="mt-1.5 block w-full rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-[#18181B] placeholder:text-zinc-400 focus:border-[#2563EB] focus:outline-none disabled:bg-zinc-50"
-            />
+            <div className="relative mt-1.5">
+              <input
+                id="topic-input"
+                type="text"
+                required
+                maxLength={100}
+                disabled={isGenerating}
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                placeholder="Distributed Systems"
+                className={`block w-full border text-sm focus:outline-none ${
+                  matchedTopicSlug ? "pr-11" : ""
+                } ${
+                  isOpenCode
+                    ? "rounded-[6px] border-[rgba(15,0,0,0.12)] bg-[#f8f7f7] px-4 py-3 text-[#201d1d] placeholder:text-[#6e6e73] focus:border-[#007aff] disabled:opacity-70"
+                    : "rounded-lg border-zinc-200 bg-white px-3.5 py-2.5 text-[#18181B] placeholder:text-zinc-400 focus:border-[#2563EB] disabled:bg-zinc-50"
+                }`}
+              />
+              {matchedTopicSlug && (
+                <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center">
+                  <TopicIcon
+                    slug={matchedTopicSlug}
+                    title={topic}
+                    size={18}
+                    surfaceHex={isOpenCode ? "#f8f7f7" : "#FFFFFF"}
+                  />
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <span className="block text-sm font-medium text-[#18181B]">
+              <span
+                className={`block text-sm font-medium ${
+                  isOpenCode ? "text-[#fdfcfc]" : "text-[#18181B]"
+                }`}
+              >
                 Current skill level
               </span>
               <div
                 role="radiogroup"
                 aria-label="Current skill level"
-                className="mt-1.5 grid grid-cols-3 rounded-lg border border-zinc-200 bg-[#F4F4F5] p-1 gap-1"
+                className={`mt-1.5 grid grid-cols-3 border p-1 gap-1 ${
+                  isOpenCode
+                    ? "rounded-[4px] border-[#646262] bg-[#302c2c]"
+                    : "rounded-lg border-zinc-200 bg-[#F4F4F5]"
+                }`}
               >
                 {LEVELS.map((option) => {
                   const selected = level === option.value;
@@ -218,10 +306,14 @@ export function OnboardingForm({
                       aria-checked={selected}
                       disabled={isGenerating}
                       onClick={() => setLevel(option.value)}
-                      className={`rounded-md px-2.5 py-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[#2563EB] ${
-                        selected
-                          ? "bg-white text-[#18181B] shadow-xs border border-zinc-200/80"
-                          : "text-zinc-600 hover:text-[#18181B]"
+                      className={`px-2.5 py-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-2 ${
+                        isOpenCode
+                          ? selected
+                            ? "rounded-[4px] border border-[#007aff] bg-[#201d1d] text-[#fdfcfc] focus-visible:outline-[#007aff]"
+                            : "rounded-[4px] text-[#9a9898] hover:text-[#fdfcfc] focus-visible:outline-[#007aff]"
+                          : selected
+                            ? "rounded-md bg-white text-[#18181B] shadow-xs border border-zinc-200/80 focus-visible:outline-[#2563EB]"
+                            : "rounded-md text-zinc-600 hover:text-[#18181B] focus-visible:outline-[#2563EB]"
                       }`}
                     >
                       {option.label}
@@ -235,15 +327,27 @@ export function OnboardingForm({
               <div className="flex items-baseline justify-between gap-2">
                 <label
                   htmlFor="hours-input"
-                  className="block text-sm font-medium text-[#18181B]"
+                  className={`block text-sm font-medium ${
+                    isOpenCode ? "text-[#fdfcfc]" : "text-[#18181B]"
+                  }`}
                 >
                   Weekly time budget
                 </label>
-                <span className="font-mono text-xs text-zinc-600 tabular-nums">
+                <span
+                  className={`font-mono text-xs tabular-nums ${
+                    isOpenCode ? "text-[#9a9898]" : "text-zinc-600"
+                  }`}
+                >
                   {weeklyHours} hrs/week
                 </span>
               </div>
-              <div className="mt-1.5 flex items-center gap-3 rounded-lg border border-zinc-200 bg-white px-3.5 py-2">
+              <div
+                className={`mt-1.5 flex items-center gap-3 border px-3.5 py-2 ${
+                  isOpenCode
+                    ? "rounded-[6px] border-[rgba(15,0,0,0.12)] bg-[#f8f7f7]"
+                    : "rounded-lg border-zinc-200 bg-white"
+                }`}
+              >
                 <input
                   id="hours-input"
                   type="range"
@@ -253,7 +357,9 @@ export function OnboardingForm({
                   disabled={isGenerating}
                   value={weeklyHours}
                   onChange={(e) => setWeeklyHours(Number(e.target.value))}
-                  className="flex-1 accent-[#2563EB]"
+                  className={`flex-1 ${
+                    isOpenCode ? "accent-[#007aff]" : "accent-[#2563EB]"
+                  }`}
                 />
                 <input
                   type="number"
@@ -269,7 +375,11 @@ export function OnboardingForm({
                       setWeeklyHours(Math.min(60, Math.max(1, next)));
                     }
                   }}
-                  className="w-14 rounded border border-zinc-200 px-2 py-1 text-right font-mono text-xs text-[#18181B] tabular-nums focus:border-[#2563EB] focus:outline-none"
+                  className={`w-14 border px-2 py-1 text-right font-mono text-xs tabular-nums focus:outline-none ${
+                    isOpenCode
+                      ? "rounded-[4px] border-[#646262] bg-white text-[#201d1d] focus:border-[#007aff]"
+                      : "rounded border-zinc-200 text-[#18181B] focus:border-[#2563EB]"
+                  }`}
                 />
               </div>
             </div>
@@ -279,11 +389,17 @@ export function OnboardingForm({
             <div className="flex items-baseline justify-between gap-2">
               <label
                 htmlFor="goal-input"
-                className="block text-sm font-medium text-[#18181B]"
+                className={`block text-sm font-medium ${
+                  isOpenCode ? "text-[#fdfcfc]" : "text-[#18181B]"
+                }`}
               >
                 Target goal
               </label>
-              <span className="font-mono text-xs text-zinc-500 tabular-nums">
+              <span
+                className={`font-mono text-xs tabular-nums ${
+                  isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
+                }`}
+              >
                 {goal.length}/200
               </span>
             </div>
@@ -296,14 +412,26 @@ export function OnboardingForm({
               value={goal}
               onChange={(e) => setGoal(e.target.value)}
               placeholder="Design fault-tolerant services and pass systems interviews"
-              className="mt-1.5 block w-full resize-none rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-[#18181B] placeholder:text-zinc-400 focus:border-[#2563EB] focus:outline-none disabled:bg-zinc-50"
+              className={`mt-1.5 block w-full resize-none border text-sm focus:outline-none ${
+                isOpenCode
+                  ? "rounded-[6px] border-[rgba(15,0,0,0.12)] bg-[#f8f7f7] px-4 py-3 text-[#201d1d] placeholder:text-[#6e6e73] focus:border-[#007aff] disabled:opacity-70"
+                  : "rounded-lg border-zinc-200 bg-white px-3.5 py-2.5 text-[#18181B] placeholder:text-zinc-400 focus:border-[#2563EB] disabled:bg-zinc-50"
+              }`}
             />
           </div>
 
           {/* Privacy notice required by privacy_and_security_specification.md */}
-          <div className="flex items-start gap-2.5 rounded-xl border border-zinc-200 bg-[#F4F4F5] px-3.5 py-3 text-xs text-zinc-600">
+          <div
+            className={`flex items-start gap-2.5 border px-3.5 py-3 text-xs ${
+              isOpenCode
+                ? "rounded-[4px] border-[rgba(253,252,252,0.14)] bg-[#302c2c] text-[#9a9898]"
+                : "rounded-xl border-zinc-200 bg-[#F4F4F5] text-zinc-600"
+            }`}
+          >
             <ShieldCheck
-              className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500"
+              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
+              }`}
               strokeWidth={1.5}
               aria-hidden="true"
             />
@@ -317,10 +445,16 @@ export function OnboardingForm({
           {activeError && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-xs text-red-800"
+              className={`flex items-start gap-2.5 border px-3.5 py-3 text-xs ${
+                isOpenCode
+                  ? "rounded-[4px] border-[#ff3b30] bg-[#302c2c] text-[#fdfcfc]"
+                  : "rounded-xl border-red-200 bg-red-50 text-red-800"
+              }`}
             >
               <AlertCircle
-                className="mt-0.5 h-4 w-4 shrink-0 text-red-600"
+                className={`mt-0.5 h-4 w-4 shrink-0 ${
+                  isOpenCode ? "text-[#ff3b30]" : "text-red-600"
+                }`}
                 strokeWidth={1.5}
                 aria-hidden="true"
               />
@@ -329,15 +463,45 @@ export function OnboardingForm({
           )}
 
           {isGenerating ? (
-            <div className="rounded-xl border border-zinc-200 bg-[#F4F4F5] p-4 space-y-3">
-              <div className="flex items-center justify-between text-xs font-medium text-[#18181B]">
+            <div
+              className={`border p-4 space-y-3 ${
+                isOpenCode
+                  ? "rounded-[4px] border-[#646262] bg-[#302c2c]"
+                  : "rounded-xl border-zinc-200 bg-[#F4F4F5]"
+              }`}
+            >
+              <div className="flex items-center justify-between text-xs font-medium">
                 <span>Structuring prerequisite DAG and checkpoint quizzes...</span>
-                <span className="font-mono text-zinc-500">Generating</span>
+                <span
+                  className={`font-mono ${
+                    isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
+                  }`}
+                >
+                  Generating
+                </span>
               </div>
               <div className="grid grid-cols-3 gap-2">
-                <div className="h-9 rounded-lg border border-zinc-200 bg-white/80" />
-                <div className="h-9 rounded-lg border border-zinc-200 bg-white/80" />
-                <div className="h-9 rounded-lg border border-zinc-200 bg-white/80" />
+                <div
+                  className={`h-9 border ${
+                    isOpenCode
+                      ? "rounded-[4px] border-[#646262] bg-[#201d1d]"
+                      : "rounded-lg border-zinc-200 bg-white/80"
+                  }`}
+                />
+                <div
+                  className={`h-9 border ${
+                    isOpenCode
+                      ? "rounded-[4px] border-[#646262] bg-[#201d1d]"
+                      : "rounded-lg border-zinc-200 bg-white/80"
+                  }`}
+                />
+                <div
+                  className={`h-9 border ${
+                    isOpenCode
+                      ? "rounded-[4px] border-[#646262] bg-[#201d1d]"
+                      : "rounded-lg border-zinc-200 bg-white/80"
+                  }`}
+                />
               </div>
             </div>
           ) : (
@@ -346,14 +510,22 @@ export function OnboardingForm({
                 <button
                   type="button"
                   onClick={onDismiss}
-                  className="rounded-lg border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-[#2563EB]"
+                  className={`border px-4 py-2 text-sm font-medium focus-visible:outline-2 ${
+                    isOpenCode
+                      ? "rounded-[4px] border-[#646262] bg-[#302c2c] text-[#fdfcfc] hover:bg-[#3a3535] focus-visible:outline-[#007aff]"
+                      : "rounded-lg border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 focus-visible:outline-[#2563EB]"
+                  }`}
                 >
                   Cancel
                 </button>
               )}
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 rounded-lg bg-[#18181B] px-5 py-2.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-zinc-800 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-[#2563EB]"
+                className={`inline-flex items-center gap-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 ${
+                  isOpenCode
+                    ? "rounded-[4px] border border-[#646262] bg-[#201d1d] px-5 py-2 text-[#fdfcfc] hover:bg-[#302c2c] focus-visible:outline-[#007aff]"
+                    : "rounded-lg bg-[#18181B] px-5 py-2.5 text-white hover:bg-zinc-800 active:scale-[0.98] focus-visible:outline-[#2563EB]"
+                }`}
               >
                 <span>Generate learning path</span>
                 <ArrowRight className="h-4 w-4" strokeWidth={1.5} />

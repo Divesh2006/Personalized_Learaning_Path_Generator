@@ -48,6 +48,21 @@ export function sanitizeResourceUrl(rawUrl: string): string | null {
 }
 
 /**
+ * Validates that a paper URL uses strictly https:// with a non-empty host.
+ */
+export function sanitizeHttpsUrl(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" && parsed.hostname.length > 0
+      ? trimmed
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Recomputes node availability across the DAG:
  * - Already completed nodes remain completed
  * - Nodes with empty prerequisites become available (if not completed)

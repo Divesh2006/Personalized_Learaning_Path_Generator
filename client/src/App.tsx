@@ -1,18 +1,35 @@
-import { Suspense, lazy, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import type { UiTheme } from "./scene/themePalette.ts";
 import {
   quizAnswerKey,
   selectActivePath,
   usePathStore,
 } from "./store/pathStore.ts";
-
-const GraphCanvas = lazy(() =>
-  import("./scene/GraphCanvas.tsx").then((m) => ({ default: m.GraphCanvas }))
-);
+import { LandingPage } from "./ui/LandingPage.tsx";
 import { ListView } from "./ui/ListView.tsx";
 import { NodeDrawer } from "./ui/NodeDrawer.tsx";
 import { OnboardingForm } from "./ui/OnboardingForm.tsx";
 import { StudioHud, type WorkspaceViewMode } from "./ui/StudioHud.tsx";
 import { computeGraphLayout } from "./utils/layoutEngine.ts";
+
+const THEME_STORAGE_KEY = "plpg-ui-theme-v1";
+
+function readInitialTheme(): UiTheme {
+  if (typeof window === "undefined") return "opencode";
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "studio" || saved === "opencode") {
+      return saved;
+    }
+  } catch {
+    // Ignore storage access errors.
+  }
+  return "opencode";
+}
+
+const GraphCanvas = lazy(() =>
+  import("./scene/GraphCanvas.tsx").then((m) => ({ default: m.GraphCanvas }))
+);
 
 export default function App() {
   const savedPaths = usePathStore((state) => state.savedPaths);
@@ -40,9 +57,20 @@ export default function App() {
   const clearLocalData = usePathStore((state) => state.clearLocalData);
   const clearError = usePathStore((state) => state.clearError);
 
+  const [theme, setTheme] = useState<UiTheme>(readInitialTheme);
+  const [showLanding, setShowLanding] = useState(false);
   const [showNewPathModal, setShowNewPathModal] = useState(false);
   const [viewMode, setViewMode] = useState<WorkspaceViewMode>("3d");
   const [resetCameraSignal, setResetCameraSignal] = useState(0);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage access errors.
+    }
+  }, [theme]);
 
   const layout = useMemo(
     () => (activePath ? computeGraphLayout(activePath.nodes) : null),
@@ -61,10 +89,45 @@ export default function App() {
     );
   }, [activePath, quizAnswersByNode, selectedNode]);
 
-  const showOnboarding = !activePath || showNewPathModal;
+  const showLandingPage = !activePath || showLanding;
+  const showOnboarding = Boolean(activePath) && showNewPathModal && !showLanding;
+  const isOpenCode = theme === "opencode";
+
+  if (showLandingPage) {
+    return (
+      <LandingPage
+        hasSavedPath={Boolean(activePath)}
+        savedPathTopic={activePath?.topic}
+        isGenerating={isGenerating}
+        error={error}
+        onClearError={clearError}
+        onResumeWorkspace={
+          activePath ? () => setShowLanding(false) : undefined
+        }
+        onSelectThemePreference={(nextTheme) => {
+          setTheme(nextTheme);
+          if (activePath) {
+            setShowLanding(false);
+          }
+        }}
+        onGenerate={async (input) => {
+          const created = await generatePath(input);
+          if (created) {
+            setShowLanding(false);
+            setShowNewPathModal(false);
+          }
+          return created;
+        }}
+      />
+    );
+  }
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[#F4F4F5] text-[#18181B]">
+    <main
+      className={`relative h-screen w-screen overflow-hidden ${
+        isOpenCode ? "bg-[#201d1d] text-[#fdfcfc]" : "bg-[#F4F4F5] text-[#18181B]"
+      }`}
+    >
       {activePath && (
         <>
           <StudioHud
@@ -75,6 +138,9 @@ export default function App() {
             tourView={tourView}
             activeLayerIndex={activeLayerIndex}
             maxLayerIndex={layout?.maxLayer ?? 0}
+            drawerOpen={Boolean(selectedNode)}
+            theme={theme}
+            onChangeTheme={setTheme}
             onChangeViewMode={setViewMode}
             onSelectPath={selectPath}
             onSelectOverview={setTourOverview}
@@ -83,6 +149,10 @@ export default function App() {
               clearError();
               setShowNewPathModal(true);
             }}
+            onOpenLanding={() => {
+              clearError();
+              setShowLanding(true);
+            }}
             onResetCamera={() => {
               setTourOverview();
               setResetCameraSignal((n) => n + 1);
@@ -90,13 +160,20 @@ export default function App() {
             onClearLocalData={() => {
               clearLocalData();
               setShowNewPathModal(false);
+              setShowLanding(false);
             }}
           />
 
           {viewMode === "3d" ? (
             <Suspense
               fallback={
-                <div className="flex h-full w-full items-center justify-center bg-[#F4F4F5] font-mono text-xs text-zinc-500">
+                <div
+                  className={`flex h-full w-full items-center justify-center font-mono text-xs ${
+                    isOpenCode
+                      ? "bg-[#201d1d] text-[#9a9898]"
+                      : "bg-[#F4F4F5] text-zinc-500"
+                  }`}
+                >
                   Loading 3D workspace...
                 </div>
               }
@@ -108,6 +185,7 @@ export default function App() {
                 activeLayerIndex={activeLayerIndex}
                 selectedNodeId={selectedNodeId}
                 resetCameraSignal={resetCameraSignal}
+                theme={theme}
                 onSelectNode={(id) => {
                   if (id === null) {
                     selectNode(null);
@@ -120,6 +198,7 @@ export default function App() {
                   <ListView
                     nodes={activePath.nodes}
                     selectedNodeId={selectedNodeId}
+                    theme={theme}
                     onSelectNode={(id) => {
                       const layerIdx = layout?.positions[id]?.layer;
                       setTourModule(id, layerIdx);
@@ -133,6 +212,7 @@ export default function App() {
             <ListView
               nodes={activePath.nodes}
               selectedNodeId={selectedNodeId}
+              theme={theme}
               onSelectNode={(id) => {
                 const layerIdx = layout?.positions[id]?.layer;
                 setTourModule(id, layerIdx);
@@ -152,6 +232,7 @@ export default function App() {
             isRecalibrating={isRecalibrating}
             recalibrationNotice={lastRecalibrationNotice}
             error={error}
+            theme={theme}
             onClose={() => selectNode(null)}
             onSelectNode={(id) => {
               const layerIdx = layout?.positions[id]?.layer;
@@ -172,6 +253,8 @@ export default function App() {
           isGenerating={isGenerating}
           error={error}
           canDismiss={Boolean(activePath)}
+          theme={theme}
+          onChangeTheme={setTheme}
           onDismiss={() => setShowNewPathModal(false)}
           onClearError={clearError}
           onGenerate={async (input) => {

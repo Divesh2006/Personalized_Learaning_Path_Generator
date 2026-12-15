@@ -4,17 +4,24 @@ import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import { createGenerateRouter } from "./routes/generate.js";
 import { createRecalibrateRouter } from "./routes/recalibrate.js";
+import { createSyllabusRouter } from "./routes/syllabus.js";
 import { HealthResponseSchema } from "./schemas/index.js";
 import {
   createCurriculumService,
   type CurriculumService,
 } from "./services/curriculumService.js";
+import {
+  createSyllabusParseService,
+  type SyllabusParseService,
+} from "./services/syllabusParseService.js";
 
 export interface AppConfig {
   clientOrigins?: string[];
   curriculumService?: CurriculumService;
+  syllabusParseService?: SyllabusParseService;
   generateRateLimitMax?: number;
   recalibrateRateLimitMax?: number;
+  syllabusRateLimitMax?: number;
 }
 
 function resolveAllowedOrigins(explicitOrigins?: string[]): string[] {
@@ -33,6 +40,8 @@ export function createApp(config: AppConfig = {}) {
   const allowedOrigins = resolveAllowedOrigins(config.clientOrigins);
   const curriculumService =
     config.curriculumService ?? createCurriculumService();
+  const syllabusParseService =
+    config.syllabusParseService ?? createSyllabusParseService();
 
   app.set("trust proxy", 1);
 
@@ -93,6 +102,16 @@ export function createApp(config: AppConfig = {}) {
     },
   });
 
+  const syllabusLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: config.syllabusRateLimitMax ?? 5,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    message: {
+      error: "Too many syllabus upload requests. Please try again in 15 minutes.",
+    },
+  });
+
   app.get("/api/health", (_req: Request, res: Response) => {
     const payload = HealthResponseSchema.parse({
       status: "ok",
@@ -113,6 +132,12 @@ export function createApp(config: AppConfig = {}) {
     "/api/recalibrate",
     recalibrateLimiter,
     createRecalibrateRouter(curriculumService)
+  );
+
+  app.use(
+    "/api/syllabus",
+    syllabusLimiter,
+    createSyllabusRouter(syllabusParseService)
   );
 
   app.use((_req: Request, res: Response) => {

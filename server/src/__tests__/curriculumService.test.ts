@@ -3,12 +3,18 @@ import {
   GENERATE_SYSTEM_INSTRUCTION,
   RECALIBRATE_SYSTEM_INSTRUCTION,
   buildGeneratePrompt,
+  buildRecalibratePrompt,
 } from "../prompts/syllabus.js";
-import type { GenerateRequest, RecalibrateRequest } from "../schemas/index.js";
+import {
+  CURATED_ICON_SLUGS,
+  type GenerateRequest,
+  type RecalibrateRequest,
+} from "../schemas/index.js";
 import {
   InvalidTargetNodeError,
   createCurriculumService,
   matchFallbackPath,
+  resolveIconKey,
 } from "../services/curriculumService.js";
 import { validateLearningPath } from "../services/validators.js";
 
@@ -326,5 +332,86 @@ describe("prompts and curriculumService", () => {
         failedNodeId: "non-existent",
       })
     ).rejects.toThrow(InvalidTargetNodeError);
+  });
+
+  it("includes allowed icon slug list in prompts, drops invalid model iconKeys, and resolves icons server-side", async () => {
+    expect(GENERATE_SYSTEM_INSTRUCTION).toContain("<allowed_icon_slugs>");
+    expect(RECALIBRATE_SYSTEM_INSTRUCTION).toContain("<allowed_icon_slugs>");
+
+    const genPrompt = buildGeneratePrompt(makeGenerateReq());
+    expect(genPrompt).toContain("<allowed_icon_slugs>");
+    expect(genPrompt).toContain("pytorch");
+    expect(CURATED_ICON_SLUGS.length).toBeGreaterThanOrEqual(120);
+
+    const recPrompt = buildRecalibratePrompt(makeRecalibrateReq(), ["n1"]);
+    expect(recPrompt).toContain("<allowed_icon_slugs>");
+
+    const liveNodes = makeLiveNodes(6);
+    liveNodes[0].title = "Vectorized Tensors with NumPy";
+    liveNodes[1].title = "Neural Nets in PyTorch";
+    liveNodes[2].title = "Async Services in Node.js";
+    liveNodes[3].title = "Cluster Scheduling with k8s";
+    liveNodes[4].title = "System Principles";
+
+    const nodesWithUntrustedIcons = [
+      { ...liveNodes[0], iconKey: "https://evil.com/x.svg" },
+      { ...liveNodes[1], iconKey: "<svg></svg>" },
+      { ...liveNodes[2], iconKey: "unknown-tool" },
+      { ...liveNodes[3] },
+      { ...liveNodes[4], iconKey: "not-a-valid-slug" },
+      { ...liveNodes[5], iconKey: "docker", category: "devops" },
+    ];
+
+    const callGemini = vi.fn().mockResolvedValue(
+      JSON.stringify({
+        topic: "Abstract Architecture",
+        level: "intermediate",
+        weeklyHours: 8,
+        iconKey: "https://malicious.example/path.png",
+        nodes: nodesWithUntrustedIcons,
+      })
+    );
+
+    const service = createCurriculumService({
+      apiKey: () => "test-secret-key",
+      callGemini,
+    });
+
+    const res = await service.generatePath(
+      makeGenerateReq({
+        topic: "Abstract Architecture",
+        goal: "Master scalable design fundamentals",
+      })
+    );
+    expect(res.source).toBe("live");
+    expect(res.path.iconKey).toBeUndefined();
+    expect(res.path.nodes[0].iconKey).toBe("numpy");
+    expect(res.path.nodes[1].iconKey).toBe("pytorch");
+    expect(res.path.nodes[2].iconKey).toBe("nodedotjs");
+    expect(res.path.nodes[3].iconKey).toBe("kubernetes");
+    expect(res.path.nodes[4].iconKey).toBeUndefined();
+    expect(res.path.nodes[5].iconKey).toBe("docker");
+    expect(res.path.nodes[5].category).toBe("devops");
+
+    expect(resolveIconKey("node", "Backend")).toBe("nodedotjs");
+
+    // Deterministic remedial node resolves iconKey and category for known tech
+    const offline = createCurriculumService({ apiKey: () => undefined });
+    const pytorchRem = await offline.recalibratePath({
+      pathId: "550e8400-e29b-41d4-a716-446655440000",
+      failedNodeId: "ml-8",
+      failedQuestion: "Why call loss.backward() before optimizer.step() in PyTorch?",
+      currentNodes: [
+        {
+          id: "ml-8",
+          title: "PyTorch Autograd",
+          prerequisites: [],
+          status: "available",
+          isRemedial: false,
+        },
+      ],
+    });
+    expect(pytorchRem.newNode.iconKey).toBe("pytorch");
+    expect(pytorchRem.newNode.category).toBe("ml");
   });
 });

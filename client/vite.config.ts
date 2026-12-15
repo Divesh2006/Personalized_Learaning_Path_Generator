@@ -9,9 +9,16 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
-    alias: {
-      "@plpg/shared": path.resolve(__dirname, "../shared/src/index.ts"),
-    },
+    alias: [
+      {
+        find: /^@plpg\/shared\/iconSlugs$/,
+        replacement: path.resolve(__dirname, "../shared/src/iconSlugs.ts"),
+      },
+      {
+        find: /^@plpg\/shared$/,
+        replacement: path.resolve(__dirname, "../shared/src/index.ts"),
+      },
+    ],
   },
   build: {
     rollupOptions: {

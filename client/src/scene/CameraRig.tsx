@@ -12,6 +12,7 @@ import type { ComputedGraphLayout } from "../utils/layoutEngine.ts";
 import {
   BASE_FOG_FAR,
   BASE_FOG_NEAR,
+  type CameraPose,
   FLIGHT_DURATION_MS,
   type Vec3Tuple,
   computeDrawerViewOffsetX,
@@ -33,6 +34,7 @@ export interface CameraRigProps {
   resetSignal: number;
   fogRef: RefObject<THREE.Fog | null>;
   onFlightPulse: (reducedMotion: boolean) => void;
+  onCameraSettled?: (pose: CameraPose) => void;
 }
 
 interface ActiveFlight {
@@ -62,6 +64,7 @@ export function CameraRig({
   resetSignal,
   fogRef,
   onFlightPulse,
+  onCameraSettled,
 }: CameraRigProps) {
   const controlsRef = useRef<CameraControlsType>(null);
   const { camera, size } = useThree();
@@ -304,6 +307,18 @@ export function CameraRig({
             fogRef.current.far = BASE_FOG_FAR;
           }
         }
+      }}
+      onRest={() => {
+        const controls = controlsRef.current;
+        if (!controls || !onCameraSettled || flightRef.current) return;
+        const pos = new THREE.Vector3();
+        const target = new THREE.Vector3();
+        controls.getPosition(pos);
+        controls.getTarget(target);
+        onCameraSettled({
+          position: [pos.x, pos.y, pos.z],
+          target: [target.x, target.y, target.z],
+        });
       }}
     />
   );

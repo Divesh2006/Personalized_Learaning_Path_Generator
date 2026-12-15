@@ -10,6 +10,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./iconSlugs": {
+      "types": "./dist/iconSlugs.d.ts",
+      "import": "./dist/iconSlugs.js",
+      "default": "./dist/iconSlugs.js"
     }
   },
   "scripts": {

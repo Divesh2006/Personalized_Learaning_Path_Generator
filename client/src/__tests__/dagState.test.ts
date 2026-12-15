@@ -9,6 +9,7 @@ import {
   insertRemedialNode,
   isSafeHttpUrl,
   markNodeCompletedAndPropagate,
+  sanitizeHttpsUrl,
   sanitizeResourceUrl,
 } from "../utils/dagState.ts";
 
@@ -110,6 +111,10 @@ describe("dagState", () => {
       "https://web.dev/learn"
     );
     expect(sanitizeResourceUrl("javascript:void(0)")).toBeNull();
+    expect(sanitizeHttpsUrl("https://arxiv.org/abs/1706.03762")).toBe(
+      "https://arxiv.org/abs/1706.03762"
+    );
+    expect(sanitizeHttpsUrl("http://example.com/paper.pdf")).toBeNull();
   });
 
   it("initializes availability strictly from prerequisites and propagates unlocks", () => {

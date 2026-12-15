@@ -4,7 +4,9 @@ import {
   Component,
   type ErrorInfo,
   type ReactNode,
+  type RefObject,
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -15,7 +17,20 @@ import type { LearningNode } from "../types/learningPath.ts";
 import { computeGraphLayout } from "../utils/layoutEngine.ts";
 import { CameraRig } from "./CameraRig.tsx";
 import { NodeMesh } from "./NodeMesh.tsx";
-import { BASE_FOG_FAR, BASE_FOG_NEAR } from "./tourLevels.ts";
+import {
+  BASE_LEADER_HEIGHT_PX,
+  getPinLodMode,
+  resolvePinLayout,
+} from "./pinLayout.ts";
+import { getSceneThemePalette, type UiTheme } from "./themePalette.ts";
+import {
+  BASE_FOG_FAR,
+  BASE_FOG_NEAR,
+  type CameraPose,
+  computeLayerPose,
+  computeModulePose,
+  computeOverviewPose,
+} from "./tourLevels.ts";
 
 export interface GraphCanvasProps {
   activePathId: string;
@@ -24,6 +39,7 @@ export interface GraphCanvasProps {
   activeLayerIndex: number;
   selectedNodeId: string | null;
   resetCameraSignal: number;
+  theme: UiTheme;
   onSelectNode: (nodeId: string | null) => void;
   fallbackView: ReactNode;
 }
@@ -73,17 +89,60 @@ export function GraphCanvas({
   activeLayerIndex,
   selectedNodeId,
   resetCameraSignal,
+  theme,
   onSelectNode,
   fallbackView,
 }: GraphCanvasProps) {
+  const palette = useMemo(() => getSceneThemePalette(theme), [theme]);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [pulseState, setPulseState] = useState<{
     id: number;
     reducedMotion: boolean;
   } | null>(null);
+  const [viewportSize, setViewportSize] = useState<{
+    width: number;
+    height: number;
+  }>(() => ({
+    width: typeof window !== "undefined" ? window.innerWidth : 1280,
+    height: typeof window !== "undefined" ? window.innerHeight : 720,
+  }));
+  const [settledPose, setSettledPose] = useState<CameraPose | null>(null);
+
+  const containerRef = useRef<HTMLDivElement>(null);
   const fogRef = useRef<THREE.Fog | null>(null);
+  const nodesGroupRef = useRef<THREE.Group>(null);
+  const [occludeTargets, setOccludeTargets] = useState<
+    RefObject<THREE.Object3D>[] | boolean
+  >(true);
+
+  useEffect(() => {
+    if (nodesGroupRef.current) {
+      setOccludeTargets([
+        nodesGroupRef as unknown as RefObject<THREE.Object3D>,
+      ]);
+    }
+  }, [activePathId]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
+      if (rect && rect.width > 0 && rect.height > 0) {
+        setViewportSize({
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+        });
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const handleFlightPulse = useCallback((reducedMotion: boolean) => {
+    setSettledPose(null);
     setPulseState((prev) => ({
       id: (prev?.id ?? 0) + 1,
       reducedMotion,
@@ -94,6 +153,51 @@ export function GraphCanvas({
   const nodeById = useMemo(
     () => new Map(nodes.map((node) => [node.id, node])),
     [nodes]
+  );
+
+  const targetCameraPose = useMemo<CameraPose>(() => {
+    const aspect =
+      viewportSize.height > 0
+        ? viewportSize.width / viewportSize.height
+        : 16 / 9;
+
+    if (
+      tourView === "module" &&
+      selectedNodeId &&
+      layout.positions[selectedNodeId]
+    ) {
+      return computeModulePose(layout.positions[selectedNodeId]);
+    }
+    if (tourView === "layer") {
+      return computeLayerPose(nodes, layout, activeLayerIndex, 42, aspect);
+    }
+    return computeOverviewPose(layout, 42, aspect);
+  }, [activeLayerIndex, layout, nodes, selectedNodeId, tourView, viewportSize]);
+
+  const pinResolutions = useMemo(
+    () =>
+      resolvePinLayout({
+        nodes,
+        positions: layout.positions,
+        cameraPose: settledPose ?? targetCameraPose,
+        tourView,
+        activeLayerIndex,
+        selectedNodeId,
+        viewportWidth: viewportSize.width,
+        viewportHeight: viewportSize.height,
+        fovDeg: 42,
+      }),
+    [
+      activeLayerIndex,
+      layout.positions,
+      nodes,
+      selectedNodeId,
+      settledPose,
+      targetCameraPose,
+      tourView,
+      viewportSize.height,
+      viewportSize.width,
+    ]
   );
 
   const edges = useMemo<EdgeSpec[]>(() => {
@@ -114,20 +218,20 @@ export function GraphCanvas({
           hoveredNodeId === child.id ||
           hoveredNodeId === parent.id;
 
-        let color = "#A1A1AA";
+        let color = palette.edgeLocked;
         let opacity = 0.28;
         let lineWidth = 1.4;
 
         if (parent.status === "completed" && child.status === "completed") {
-          color = "#059669";
+          color = palette.edgeCompleted;
           opacity = 0.92;
           lineWidth = 2.4;
         } else if (child.isRemedial) {
-          color = "#D97706";
+          color = palette.edgeRemedial;
           opacity = 0.88;
           lineWidth = 2.2;
         } else if (parent.status === "completed" && child.status === "available") {
-          color = "#2563EB";
+          color = palette.edgeAvailable;
           opacity = 0.88;
           lineWidth = 2.2;
         }
@@ -166,39 +270,53 @@ export function GraphCanvas({
     }
 
     return result;
-  }, [hoveredNodeId, layout.positions, nodeById, nodes, selectedNodeId]);
+  }, [
+    hoveredNodeId,
+    layout.positions,
+    nodeById,
+    nodes,
+    palette.edgeAvailable,
+    palette.edgeCompleted,
+    palette.edgeLocked,
+    palette.edgeRemedial,
+    selectedNodeId,
+  ]);
 
   return (
     <CanvasErrorBoundary fallback={fallbackView}>
-      <div className="relative h-full w-full bg-[#F4F4F5]">
+      <div
+        ref={containerRef}
+        className="relative h-full w-full"
+        style={{ backgroundColor: palette.canvasBg }}
+      >
         <Canvas
           dpr={[1, 2]}
           camera={{ position: [10, 9, 20], fov: 42, near: 0.1, far: 150 }}
           gl={{ antialias: true, powerPreference: "high-performance" }}
           onPointerMissed={() => onSelectNode(null)}
         >
-          <color attach="background" args={["#F4F4F5"]} />
+          <color attach="background" args={[palette.canvasBg]} />
           <fog
             ref={fogRef}
             attach="fog"
-            args={["#F4F4F5", BASE_FOG_NEAR, BASE_FOG_FAR]}
+            args={[palette.canvasBg, BASE_FOG_NEAR, BASE_FOG_FAR]}
           />
 
           {/* Soft directional studio lighting without heavy shadow maps or bloom */}
-          <ambientLight intensity={0.82} />
+          <ambientLight intensity={theme === "opencode" ? 0.95 : 0.82} />
           <directionalLight position={[10, 18, 12]} intensity={1.1} />
           <directionalLight position={[-10, 8, -10]} intensity={0.45} />
 
-          {/* Subtle studio drafting grid */}
+          {/* Subtle drafting grid */}
           <Grid
             position={[0, -0.35, 0]}
             args={[60, 60]}
             cellSize={1.2}
             cellThickness={0.55}
-            cellColor="#E4E4E7"
+            cellColor={palette.gridCell}
             sectionSize={6}
             sectionThickness={0.95}
-            sectionColor="#D4D4D8"
+            sectionColor={palette.gridSection}
             fadeDistance={42}
             fadeStrength={1.6}
             infiniteGrid
@@ -218,22 +336,42 @@ export function GraphCanvas({
             />
           ))}
 
-          {/* Interactive 3D module nodes */}
-          {nodes.map((node) => {
-            const pos = layout.positions[node.id];
-            if (!pos) return null;
-            return (
-              <NodeMesh
-                key={node.id}
-                node={node}
-                position={pos}
-                isSelected={selectedNodeId === node.id}
-                isHovered={hoveredNodeId === node.id}
-                onSelect={(id) => onSelectNode(id)}
-                onHoverChange={(id) => setHoveredNodeId(id)}
-              />
-            );
-          })}
+          {/* Interactive 3D module nodes & pin markers */}
+          <group ref={nodesGroupRef}>
+            {nodes.map((node, index) => {
+              const pos = layout.positions[node.id];
+              if (!pos) return null;
+              const resolved = pinResolutions[node.id];
+              const lodMode =
+                resolved?.lodMode ??
+                getPinLodMode(
+                  node,
+                  pos.layer,
+                  tourView,
+                  activeLayerIndex,
+                  selectedNodeId
+                );
+
+              return (
+                <NodeMesh
+                  key={node.id}
+                  node={node}
+                  moduleNumber={index + 1}
+                  position={pos}
+                  lodMode={lodMode}
+                  leaderHeightPx={
+                    resolved?.leaderHeightPx ?? BASE_LEADER_HEIGHT_PX
+                  }
+                  theme={theme}
+                  isSelected={selectedNodeId === node.id}
+                  isHovered={hoveredNodeId === node.id}
+                  occludeTargets={occludeTargets}
+                  onSelect={(id) => onSelectNode(id)}
+                  onHoverChange={(id) => setHoveredNodeId(id)}
+                />
+              );
+            })}
+          </group>
 
           <CameraRig
             activePathId={activePathId}
@@ -245,6 +383,7 @@ export function GraphCanvas({
             resetSignal={resetCameraSignal}
             fogRef={fogRef}
             onFlightPulse={handleFlightPulse}
+            onCameraSettled={setSettledPose}
           />
         </Canvas>
 
@@ -255,15 +394,14 @@ export function GraphCanvas({
             aria-hidden="true"
             className={`pointer-events-none absolute inset-0 z-0 ${
               pulseState.reducedMotion
-                ? "bg-[#F4F4F5] plpg-reduced-crossfade"
+                ? "plpg-reduced-crossfade"
                 : "plpg-vignette-pulse"
             }`}
             style={
               pulseState.reducedMotion
-                ? undefined
+                ? { backgroundColor: palette.canvasBg }
                 : {
-                    background:
-                      "radial-gradient(circle at 50% 50%, rgba(24,24,27,0) 56%, rgba(24,24,27,0.16) 100%)",
+                    background: `radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 56%, ${palette.vignetteColor} 100%)`,
                   }
             }
           />
