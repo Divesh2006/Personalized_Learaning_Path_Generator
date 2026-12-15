@@ -6,7 +6,7 @@ import { HeroDagStudio } from "../ui/HeroDagStudio.tsx";
 import { LandingPage } from "../ui/LandingPage.tsx";
 
 describe("LandingPage & HeroDagStudio", () => {
-  it("renders OpenCode DESIGN.md tokens, interactive 3D hero studio, template catalog, and builder", () => {
+  it("renders unified theme tokens, interactive 3D hero studio, template catalog, and builder", () => {
     const html = renderToStaticMarkup(
       <LandingPage
         hasSavedPath={false}
@@ -17,12 +17,12 @@ describe("LandingPage & HeroDagStudio", () => {
       />,
     );
 
-    // Dark-themed CustomPathForm tokens, accessible labels, counters, slider, privacy, and #2563EB CTA
-    expect(html).toContain("bg-[#1C1C1F]");
-    expect(html).toContain("border-[#2E2E33]");
-    expect(html).toContain("text-[#FAFAFA]");
-    expect(html).toContain("placeholder:text-[#8A8A93]");
-    expect(html).toContain("bg-[#2563EB]");
+    // Unified CSS variable tokens, accessible labels, counters, slider, privacy, and accent CTA
+    expect(html).toContain("bg-[var(--plpg-bg-canvas)]");
+    expect(html).toContain("bg-[var(--plpg-bg-surface)]");
+    expect(html).toContain("border-[var(--plpg-border-subtle)]");
+    expect(html).toContain("text-[var(--plpg-text-primary)]");
+    expect(html).toContain("bg-[var(--plpg-accent-solid)]");
     expect(html).not.toContain("bg-[#f8f7f7]");
     expect(html).toContain("hrs/week");
     expect(html).toContain("Upload syllabus");
@@ -32,7 +32,7 @@ describe("LandingPage & HeroDagStudio", () => {
     expect(html).toContain("/100");
     expect(html).toContain("/200");
     expect(html).toContain('noValidate=""');
-    expect(html).toContain("rounded-[4px]");
+    expect(html).toContain("rounded-[12px]");
 
     // Interactive 3D Hero Studio controls and simulation triggers
     expect(html).toContain("Drag canvas to orbit");
@@ -48,8 +48,7 @@ describe("LandingPage & HeroDagStudio", () => {
     expect(html).toContain("Transformers &amp; LLMs");
     expect(html).toContain("Copy prompt");
 
-    // Monospace typography and single-column pure-text feature list
-    expect(html).toContain("Berkeley Mono");
+    // Feature list & builder heading
     expect(html).toContain("Kahn topological ordering");
     expect(html).toContain("Generate a custom path");
 

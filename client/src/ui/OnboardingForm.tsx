@@ -1,4 +1,5 @@
-import { AlertCircle, ArrowRight, ShieldCheck, X } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import { AlertCircle, ArrowRight, Moon, ShieldCheck, Sun, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { PRESET_TOPICS } from "../data/presets.ts";
 import { TopicIcon, resolveIconSlugFromText } from "../icons/index.ts";
@@ -16,6 +17,8 @@ export interface OnboardingFormProps {
   onClearError: () => void;
 }
 
+const EASE_CURVE = [0.22, 1, 0.36, 1] as const;
+
 const LEVELS: Array<{ value: SkillLevel; label: string }> = [
   { value: "beginner", label: "Beginner" },
   { value: "intermediate", label: "Intermediate" },
@@ -32,13 +35,16 @@ export function OnboardingForm({
   onDismiss,
   onClearError,
 }: OnboardingFormProps) {
+  const shouldReduceMotion = useReducedMotion();
   const [topic, setTopic] = useState("");
   const [level, setLevel] = useState<SkillLevel>("beginner");
   const [weeklyHours, setWeeklyHours] = useState(8);
   const [goal, setGoal] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  const isOpenCode = theme === "opencode";
+  const isLight = theme === "studio";
+  const surfaceHex = isLight ? "#fcfbf9" : "#14171f";
+  const inputSurfaceHex = isLight ? "#ffffff" : "#1a1e28";
   const matchedTopicSlug = resolveIconSlugFromText(topic);
 
   useEffect(() => {
@@ -97,72 +103,64 @@ export function OnboardingForm({
   const activeError = validationError ?? error;
 
   return (
-    <div
-      className={`fixed inset-0 z-30 flex items-center justify-center p-4 sm:p-6 overflow-y-auto ${
-        isOpenCode ? "bg-[#201d1d]/95" : "bg-[#F4F4F5]/90"
-      }`}
+    <motion.div
+      initial={shouldReduceMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+      transition={{ duration: 0.2, ease: EASE_CURVE }}
+      className="fixed inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[var(--plpg-bg-canvas)]/80 p-4 backdrop-blur-sm sm:p-6"
     >
-      <section
+      <motion.section
         aria-labelledby="onboarding-title"
-        className={`relative w-full max-w-2xl border p-6 sm:p-8 ${
-          isOpenCode
-            ? "rounded-[4px] border-[#646262] bg-[#201d1d] text-[#fdfcfc]"
-            : "rounded-2xl border-zinc-200 bg-white text-[#18181B] shadow-sm"
-        }`}
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 10, scale: 0.985 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.28, ease: EASE_CURVE }}
+        className="relative w-full max-w-2xl rounded-[16px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-surface)] p-6 text-[var(--plpg-text-primary)] shadow-[0_20px_50px_rgba(0,0,0,0.22)] sm:p-8"
       >
         <div className="flex items-start justify-between gap-4">
           <div>
             <h1
               id="onboarding-title"
-              className={`tracking-tight ${
-                isOpenCode
-                  ? "text-2xl sm:text-3xl font-bold leading-snug text-[#fdfcfc]"
-                  : "text-2xl font-medium text-[#18181B]"
-              }`}
+              className="text-xl sm:text-2xl font-medium tracking-[-0.015em] text-[var(--plpg-text-primary)]"
             >
-              Personalized Learning Path Generator
+              Create a new learning path
             </h1>
-            <p
-              className={`mt-1.5 text-sm max-w-xl ${
-                isOpenCode ? "text-[#9a9898]" : "text-zinc-600"
-              }`}
-            >
-              Map any technical subject into a prerequisite-ordered 3D skill
-              graph with checkpoint quizzes and adaptive remedial modules.
+            <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-[var(--plpg-text-secondary)]">
+              Map any technical subject into a prerequisite-ordered 3D skill graph with checkpoint quizzes and adaptive remedial modules.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex shrink-0 items-center gap-2">
             <div
               role="group"
               aria-label="Theme"
-              className={`flex items-center border p-0.5 ${
-                isOpenCode
-                  ? "rounded-[4px] border-[#646262] bg-[#302c2c]"
-                  : "rounded-lg border-zinc-200 bg-[#F4F4F5]"
-              }`}
+              className="flex items-center rounded-[8px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] p-0.5"
             >
               <button
                 type="button"
                 onClick={() => onChangeTheme("opencode")}
-                className={`px-2 py-1 text-[11px] font-medium transition-colors duration-150 ${
-                  isOpenCode
-                    ? "rounded-[2px] bg-[#201d1d] text-[#fdfcfc]"
-                    : "rounded-md text-zinc-600 hover:text-[#18181B]"
+                aria-label="Dark theme"
+                className={`inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-medium transition-colors duration-150 ${
+                  !isLight
+                    ? "bg-[var(--plpg-bg-elevated)] text-[var(--plpg-text-primary)] shadow-2xs"
+                    : "text-[var(--plpg-text-muted)] hover:text-[var(--plpg-text-secondary)]"
                 }`}
               >
-                OpenCode
+                <Moon className="h-3 w-3" strokeWidth={1.5} />
+                <span>Dark</span>
               </button>
               <button
                 type="button"
                 onClick={() => onChangeTheme("studio")}
-                className={`px-2 py-1 text-[11px] font-medium transition-colors duration-150 ${
-                  !isOpenCode
-                    ? "rounded-md bg-white text-[#18181B] shadow-xs"
-                    : "rounded-[2px] text-[#9a9898] hover:text-[#fdfcfc]"
+                aria-label="Light theme"
+                className={`inline-flex items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-medium transition-colors duration-150 ${
+                  isLight
+                    ? "bg-[var(--plpg-bg-elevated)] text-[var(--plpg-text-primary)] shadow-2xs"
+                    : "text-[var(--plpg-text-muted)] hover:text-[var(--plpg-text-secondary)]"
                 }`}
               >
-                Studio
+                <Sun className="h-3 w-3" strokeWidth={1.5} />
+                <span>Light</span>
               </button>
             </div>
 
@@ -172,11 +170,7 @@ export function OnboardingForm({
                 onClick={onDismiss}
                 disabled={isGenerating}
                 aria-label="Close new path form"
-                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center border focus-visible:outline-2 disabled:opacity-50 ${
-                  isOpenCode
-                    ? "rounded-[4px] border-[#646262] text-[#9a9898] hover:bg-[#302c2c] hover:text-[#fdfcfc] focus-visible:outline-[#007aff]"
-                    : "rounded-lg border-zinc-200 text-zinc-600 hover:bg-zinc-50 hover:text-[#18181B] focus-visible:outline-[#2563EB]"
-                }`}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[var(--plpg-border-subtle)] text-[var(--plpg-text-muted)] transition-colors duration-150 hover:bg-[var(--plpg-bg-elevated)] hover:text-[var(--plpg-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--plpg-accent)] disabled:opacity-50"
               >
                 <X className="h-4 w-4" strokeWidth={1.5} />
               </button>
@@ -184,13 +178,9 @@ export function OnboardingForm({
           </div>
         </div>
 
-        {/* Quick presets for instant live demonstration */}
+        {/* Quick presets */}
         <div className="mt-6">
-          <span
-            className={`block text-xs font-medium ${
-              isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
-            }`}
-          >
+          <span className="block text-xs font-medium text-[var(--plpg-text-muted)]">
             Quick templates
           </span>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -202,14 +192,10 @@ export function OnboardingForm({
                   type="button"
                   disabled={isGenerating}
                   onClick={() => applyPreset(preset)}
-                  className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-2 ${
-                    isOpenCode
-                      ? active
-                        ? "rounded-[4px] border-[#007aff] bg-[#302c2c] text-[#fdfcfc] focus-visible:outline-[#007aff]"
-                        : "rounded-[4px] border-[#646262] bg-[#302c2c] text-[#9a9898] hover:text-[#fdfcfc] focus-visible:outline-[#007aff]"
-                      : active
-                        ? "rounded-lg border-[#2563EB] bg-blue-50/70 text-[#2563EB] focus-visible:outline-[#2563EB]"
-                        : "rounded-lg border-zinc-200 bg-[#F4F4F5] text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100 focus-visible:outline-[#2563EB]"
+                  className={`inline-flex items-center gap-1.5 rounded-[8px] border px-3 py-1.5 text-xs font-medium transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-[var(--plpg-accent)] ${
+                    active
+                      ? "border-[var(--plpg-accent)]/60 bg-[var(--plpg-accent-soft)] text-[var(--plpg-text-primary)]"
+                      : "border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] text-[var(--plpg-text-secondary)] hover:border-[var(--plpg-border-strong)] hover:text-[var(--plpg-text-primary)]"
                   }`}
                 >
                   <TopicIcon
@@ -217,9 +203,7 @@ export function OnboardingForm({
                     title={preset.label}
                     category={preset.category}
                     size={14}
-                    surfaceHex={
-                      isOpenCode ? "#302c2c" : active ? "#EFF6FF" : "#F4F4F5"
-                    }
+                    surfaceHex={surfaceHex}
                   />
                   <span>{preset.label}</span>
                 </button>
@@ -233,17 +217,11 @@ export function OnboardingForm({
             <div className="flex items-baseline justify-between gap-2">
               <label
                 htmlFor="topic-input"
-                className={`block text-sm font-medium ${
-                  isOpenCode ? "text-[#fdfcfc]" : "text-[#18181B]"
-                }`}
+                className="block text-sm font-medium text-[var(--plpg-text-primary)]"
               >
                 Subject or topic
               </label>
-              <span
-                className={`font-mono text-xs tabular-nums ${
-                  isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
-                }`}
-              >
+              <span className="font-mono text-xs text-[var(--plpg-text-muted)] tabular-nums">
                 {topic.length}/100
               </span>
             </div>
@@ -257,12 +235,8 @@ export function OnboardingForm({
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
                 placeholder="Distributed Systems"
-                className={`block w-full border text-sm focus:outline-none ${
+                className={`block w-full rounded-[8px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-elevated)] px-3.5 py-2.5 text-sm text-[var(--plpg-text-primary)] placeholder:text-[var(--plpg-text-muted)] transition-[border-color,box-shadow] duration-150 focus:border-[var(--plpg-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--plpg-accent)]/25 disabled:opacity-60 ${
                   matchedTopicSlug ? "pr-11" : ""
-                } ${
-                  isOpenCode
-                    ? "rounded-[6px] border-[rgba(15,0,0,0.12)] bg-[#f8f7f7] px-4 py-3 text-[#201d1d] placeholder:text-[#6e6e73] focus:border-[#007aff] disabled:opacity-70"
-                    : "rounded-lg border-zinc-200 bg-white px-3.5 py-2.5 text-[#18181B] placeholder:text-zinc-400 focus:border-[#2563EB] disabled:bg-zinc-50"
                 }`}
               />
               {matchedTopicSlug && (
@@ -271,7 +245,7 @@ export function OnboardingForm({
                     slug={matchedTopicSlug}
                     title={topic}
                     size={18}
-                    surfaceHex={isOpenCode ? "#f8f7f7" : "#FFFFFF"}
+                    surfaceHex={inputSurfaceHex}
                   />
                 </span>
               )}
@@ -280,21 +254,13 @@ export function OnboardingForm({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <span
-                className={`block text-sm font-medium ${
-                  isOpenCode ? "text-[#fdfcfc]" : "text-[#18181B]"
-                }`}
-              >
+              <span className="block text-sm font-medium text-[var(--plpg-text-primary)]">
                 Current skill level
               </span>
               <div
                 role="radiogroup"
                 aria-label="Current skill level"
-                className={`mt-1.5 grid grid-cols-3 border p-1 gap-1 ${
-                  isOpenCode
-                    ? "rounded-[4px] border-[#646262] bg-[#302c2c]"
-                    : "rounded-lg border-zinc-200 bg-[#F4F4F5]"
-                }`}
+                className="mt-1.5 grid grid-cols-3 gap-1 rounded-[8px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] p-1"
               >
                 {LEVELS.map((option) => {
                   const selected = level === option.value;
@@ -306,14 +272,10 @@ export function OnboardingForm({
                       aria-checked={selected}
                       disabled={isGenerating}
                       onClick={() => setLevel(option.value)}
-                      className={`px-2.5 py-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-2 ${
-                        isOpenCode
-                          ? selected
-                            ? "rounded-[4px] border border-[#007aff] bg-[#201d1d] text-[#fdfcfc] focus-visible:outline-[#007aff]"
-                            : "rounded-[4px] text-[#9a9898] hover:text-[#fdfcfc] focus-visible:outline-[#007aff]"
-                          : selected
-                            ? "rounded-md bg-white text-[#18181B] shadow-xs border border-zinc-200/80 focus-visible:outline-[#2563EB]"
-                            : "rounded-md text-zinc-600 hover:text-[#18181B] focus-visible:outline-[#2563EB]"
+                      className={`rounded-[6px] px-2.5 py-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--plpg-accent)] ${
+                        selected
+                          ? "bg-[var(--plpg-bg-elevated)] text-[var(--plpg-text-primary)] shadow-2xs"
+                          : "text-[var(--plpg-text-muted)] hover:text-[var(--plpg-text-secondary)]"
                       }`}
                     >
                       {option.label}
@@ -327,27 +289,15 @@ export function OnboardingForm({
               <div className="flex items-baseline justify-between gap-2">
                 <label
                   htmlFor="hours-input"
-                  className={`block text-sm font-medium ${
-                    isOpenCode ? "text-[#fdfcfc]" : "text-[#18181B]"
-                  }`}
+                  className="block text-sm font-medium text-[var(--plpg-text-primary)]"
                 >
                   Weekly time budget
                 </label>
-                <span
-                  className={`font-mono text-xs tabular-nums ${
-                    isOpenCode ? "text-[#9a9898]" : "text-zinc-600"
-                  }`}
-                >
+                <span className="font-mono text-xs text-[var(--plpg-text-muted)] tabular-nums">
                   {weeklyHours} hrs/week
                 </span>
               </div>
-              <div
-                className={`mt-1.5 flex items-center gap-3 border px-3.5 py-2 ${
-                  isOpenCode
-                    ? "rounded-[6px] border-[rgba(15,0,0,0.12)] bg-[#f8f7f7]"
-                    : "rounded-lg border-zinc-200 bg-white"
-                }`}
-              >
+              <div className="mt-1.5 flex items-center gap-3 rounded-[8px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-elevated)] px-3.5 py-2">
                 <input
                   id="hours-input"
                   type="range"
@@ -357,9 +307,7 @@ export function OnboardingForm({
                   disabled={isGenerating}
                   value={weeklyHours}
                   onChange={(e) => setWeeklyHours(Number(e.target.value))}
-                  className={`flex-1 ${
-                    isOpenCode ? "accent-[#007aff]" : "accent-[#2563EB]"
-                  }`}
+                  className="plpg-slider flex-1 cursor-pointer"
                 />
                 <input
                   type="number"
@@ -375,11 +323,7 @@ export function OnboardingForm({
                       setWeeklyHours(Math.min(60, Math.max(1, next)));
                     }
                   }}
-                  className={`w-14 border px-2 py-1 text-right font-mono text-xs tabular-nums focus:outline-none ${
-                    isOpenCode
-                      ? "rounded-[4px] border-[#646262] bg-white text-[#201d1d] focus:border-[#007aff]"
-                      : "rounded border-zinc-200 text-[#18181B] focus:border-[#2563EB]"
-                  }`}
+                  className="w-14 rounded-[6px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-surface)] px-2 py-1 text-right font-mono text-xs text-[var(--plpg-text-primary)] tabular-nums focus:border-[var(--plpg-accent)] focus:outline-none"
                 />
               </div>
             </div>
@@ -389,17 +333,11 @@ export function OnboardingForm({
             <div className="flex items-baseline justify-between gap-2">
               <label
                 htmlFor="goal-input"
-                className={`block text-sm font-medium ${
-                  isOpenCode ? "text-[#fdfcfc]" : "text-[#18181B]"
-                }`}
+                className="block text-sm font-medium text-[var(--plpg-text-primary)]"
               >
                 Target goal
               </label>
-              <span
-                className={`font-mono text-xs tabular-nums ${
-                  isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
-                }`}
-              >
+              <span className="font-mono text-xs text-[var(--plpg-text-muted)] tabular-nums">
                 {goal.length}/200
               </span>
             </div>
@@ -412,49 +350,28 @@ export function OnboardingForm({
               value={goal}
               onChange={(e) => setGoal(e.target.value)}
               placeholder="Design fault-tolerant services and pass systems interviews"
-              className={`mt-1.5 block w-full resize-none border text-sm focus:outline-none ${
-                isOpenCode
-                  ? "rounded-[6px] border-[rgba(15,0,0,0.12)] bg-[#f8f7f7] px-4 py-3 text-[#201d1d] placeholder:text-[#6e6e73] focus:border-[#007aff] disabled:opacity-70"
-                  : "rounded-lg border-zinc-200 bg-white px-3.5 py-2.5 text-[#18181B] placeholder:text-zinc-400 focus:border-[#2563EB] disabled:bg-zinc-50"
-              }`}
+              className="mt-1.5 block w-full resize-none rounded-[8px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-elevated)] px-3.5 py-2.5 text-sm text-[var(--plpg-text-primary)] placeholder:text-[var(--plpg-text-muted)] transition-[border-color,box-shadow] duration-150 focus:border-[var(--plpg-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--plpg-accent)]/25 disabled:opacity-60"
             />
           </div>
 
-          {/* Privacy notice required by privacy_and_security_specification.md */}
-          <div
-            className={`flex items-start gap-2.5 border px-3.5 py-3 text-xs ${
-              isOpenCode
-                ? "rounded-[4px] border-[rgba(253,252,252,0.14)] bg-[#302c2c] text-[#9a9898]"
-                : "rounded-xl border-zinc-200 bg-[#F4F4F5] text-zinc-600"
-            }`}
-          >
+          <div className="flex items-start gap-2.5 rounded-[8px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] px-3.5 py-3 text-xs text-[var(--plpg-text-secondary)]">
             <ShieldCheck
-              className={`mt-0.5 h-4 w-4 shrink-0 ${
-                isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
-              }`}
+              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--plpg-text-muted)]"
               strokeWidth={1.5}
               aria-hidden="true"
             />
             <p>
-              Topic, skill level, and goal are sent only to generate your
-              structured syllabus. Do not enter sensitive, proprietary, or
-              personal information.
+              Topic, skill level, and goal are sent only to generate your structured syllabus. Do not enter sensitive, proprietary, or personal information.
             </p>
           </div>
 
           {activeError && (
             <div
               role="alert"
-              className={`flex items-start gap-2.5 border px-3.5 py-3 text-xs ${
-                isOpenCode
-                  ? "rounded-[4px] border-[#ff3b30] bg-[#302c2c] text-[#fdfcfc]"
-                  : "rounded-xl border-red-200 bg-red-50 text-red-800"
-              }`}
+              className="flex items-start gap-2.5 rounded-[8px] border border-[var(--plpg-danger)]/40 bg-[var(--plpg-danger)]/10 px-3.5 py-3 text-xs text-[var(--plpg-text-primary)]"
             >
               <AlertCircle
-                className={`mt-0.5 h-4 w-4 shrink-0 ${
-                  isOpenCode ? "text-[#ff3b30]" : "text-red-600"
-                }`}
+                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--plpg-danger)]"
                 strokeWidth={1.5}
                 aria-hidden="true"
               />
@@ -463,45 +380,17 @@ export function OnboardingForm({
           )}
 
           {isGenerating ? (
-            <div
-              className={`border p-4 space-y-3 ${
-                isOpenCode
-                  ? "rounded-[4px] border-[#646262] bg-[#302c2c]"
-                  : "rounded-xl border-zinc-200 bg-[#F4F4F5]"
-              }`}
-            >
-              <div className="flex items-center justify-between text-xs font-medium">
+            <div className="space-y-3 rounded-[10px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] p-4">
+              <div className="flex items-center justify-between text-xs font-medium text-[var(--plpg-text-primary)]">
                 <span>Structuring prerequisite DAG and checkpoint quizzes...</span>
-                <span
-                  className={`font-mono ${
-                    isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
-                  }`}
-                >
+                <span className="font-mono text-[var(--plpg-text-muted)]">
                   Generating
                 </span>
               </div>
               <div className="grid grid-cols-3 gap-2">
-                <div
-                  className={`h-9 border ${
-                    isOpenCode
-                      ? "rounded-[4px] border-[#646262] bg-[#201d1d]"
-                      : "rounded-lg border-zinc-200 bg-white/80"
-                  }`}
-                />
-                <div
-                  className={`h-9 border ${
-                    isOpenCode
-                      ? "rounded-[4px] border-[#646262] bg-[#201d1d]"
-                      : "rounded-lg border-zinc-200 bg-white/80"
-                  }`}
-                />
-                <div
-                  className={`h-9 border ${
-                    isOpenCode
-                      ? "rounded-[4px] border-[#646262] bg-[#201d1d]"
-                      : "rounded-lg border-zinc-200 bg-white/80"
-                  }`}
-                />
+                <div className="h-8 rounded-[6px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-surface)]" />
+                <div className="h-8 rounded-[6px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-surface)]" />
+                <div className="h-8 rounded-[6px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-surface)]" />
               </div>
             </div>
           ) : (
@@ -510,22 +399,14 @@ export function OnboardingForm({
                 <button
                   type="button"
                   onClick={onDismiss}
-                  className={`border px-4 py-2 text-sm font-medium focus-visible:outline-2 ${
-                    isOpenCode
-                      ? "rounded-[4px] border-[#646262] bg-[#302c2c] text-[#fdfcfc] hover:bg-[#3a3535] focus-visible:outline-[#007aff]"
-                      : "rounded-lg border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 focus-visible:outline-[#2563EB]"
-                  }`}
+                  className="rounded-[8px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] px-4 py-2 text-sm font-medium text-[var(--plpg-text-secondary)] transition-colors duration-150 hover:border-[var(--plpg-border-strong)] hover:text-[var(--plpg-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--plpg-accent)]"
                 >
                   Cancel
                 </button>
               )}
               <button
                 type="submit"
-                className={`inline-flex items-center gap-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 ${
-                  isOpenCode
-                    ? "rounded-[4px] border border-[#646262] bg-[#201d1d] px-5 py-2 text-[#fdfcfc] hover:bg-[#302c2c] focus-visible:outline-[#007aff]"
-                    : "rounded-lg bg-[#18181B] px-5 py-2.5 text-white hover:bg-zinc-800 active:scale-[0.98] focus-visible:outline-[#2563EB]"
-                }`}
+                className="inline-flex items-center gap-2 rounded-[8px] bg-[var(--plpg-accent-solid)] px-5 py-2.5 text-sm font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-[background-color,transform] duration-150 hover:bg-[var(--plpg-accent-hover)] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-[var(--plpg-accent)]"
               >
                 <span>Generate learning path</span>
                 <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
@@ -533,7 +414,7 @@ export function OnboardingForm({
             </div>
           )}
         </form>
-      </section>
-    </div>
+      </motion.section>
+    </motion.div>
   );
 }

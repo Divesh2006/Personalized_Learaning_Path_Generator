@@ -41,44 +41,27 @@ export interface NodeDrawerProps {
   ) => Promise<QuizSubmissionOutcome | null>;
 }
 
-function getStatusBadge(status: LearningNode["status"], theme: UiTheme) {
-  if (theme === "opencode") {
-    if (status === "completed") {
-      return {
-        label: "Completed",
-        className:
-          "rounded-[4px] border-[#30d158] bg-[#302c2c] text-[#30d158]",
-      };
-    }
-    if (status === "available") {
-      return {
-        label: "Available",
-        className:
-          "rounded-[4px] border-[#007aff] bg-[#302c2c] text-[#fdfcfc]",
-      };
-    }
-    return {
-      label: "Locked",
-      className:
-        "rounded-[4px] border-[#646262] bg-[#302c2c] text-[#9a9898]",
-    };
-  }
+const EASE_CURVE = [0.22, 1, 0.36, 1] as const;
 
+function getStatusBadge(status: LearningNode["status"]) {
   if (status === "completed") {
     return {
       label: "Completed",
-      className: "rounded-md border-emerald-200 bg-emerald-50 text-[#059669]",
+      className:
+        "border-[var(--plpg-success)]/35 bg-[var(--plpg-success)]/10 text-[var(--plpg-success)]",
     };
   }
   if (status === "available") {
     return {
       label: "Available",
-      className: "rounded-md border-blue-200 bg-blue-50 text-[#2563EB]",
+      className:
+        "border-[var(--plpg-accent)]/35 bg-[var(--plpg-accent-soft)] text-[var(--plpg-accent)]",
     };
   }
   return {
     label: "Locked",
-    className: "rounded-md border-zinc-200 bg-zinc-100 text-zinc-600",
+    className:
+      "border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] text-[var(--plpg-text-muted)]",
   };
 }
 
@@ -102,7 +85,8 @@ export function NodeDrawer({
   );
   const [showReviewQuiz, setShowReviewQuiz] = useState(false);
 
-  const isOpenCode = theme === "opencode";
+  const isLight = theme === "studio";
+  const surfaceHex = isLight ? "#fcfbf9" : "#14171f";
 
   useEffect(() => {
     setLastOutcome(null);
@@ -149,46 +133,36 @@ export function NodeDrawer({
           key={node.id}
           aria-label={`Module details: ${node.title}`}
           initial={
-            shouldReduceMotion || isOpenCode
+            shouldReduceMotion
               ? { opacity: 0 }
-              : { x: "100%", opacity: 0.96 }
+              : { x: "100%", opacity: 0.94 }
           }
           animate={
-            shouldReduceMotion || isOpenCode
+            shouldReduceMotion
               ? { opacity: 1 }
               : { x: 0, opacity: 1 }
           }
           exit={
-            shouldReduceMotion || isOpenCode
+            shouldReduceMotion
               ? { opacity: 0 }
-              : { x: "100%", opacity: 0.96 }
+              : { x: "100%", opacity: 0.94 }
           }
           transition={
-            shouldReduceMotion || isOpenCode
+            shouldReduceMotion
               ? { duration: 0.14 }
-              : { type: "spring", stiffness: 300, damping: 30 }
+              : { duration: 0.28, ease: EASE_CURVE }
           }
-          className={`fixed inset-y-0 right-0 z-20 flex w-full max-w-md flex-col border-l ${
-            isOpenCode
-              ? "border-[#646262] bg-[#201d1d] text-[#fdfcfc]"
-              : "border-zinc-200 bg-white text-[#18181B] shadow-xl"
-          }`}
+          className="fixed inset-y-0 right-0 z-20 flex w-full max-w-md flex-col border-l border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-surface)] text-[var(--plpg-text-primary)] shadow-[-16px_0_40px_rgba(0,0,0,0.16)]"
         >
           {/* Header */}
-          <div
-            className={`flex items-start justify-between gap-3 border-b px-6 py-5 ${
-              isOpenCode
-                ? "border-[rgba(253,252,252,0.14)]"
-                : "border-zinc-200"
-            }`}
-          >
+          <div className="flex items-start justify-between gap-3 border-b border-[var(--plpg-border-subtle)] px-6 py-5">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 {(() => {
-                  const badge = getStatusBadge(node.status, theme);
+                  const badge = getStatusBadge(node.status);
                   return (
                     <span
-                      className={`inline-flex items-center gap-1.5 border px-2 py-0.5 text-xs font-medium ${badge.className}`}
+                      className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2 py-0.5 text-xs font-medium ${badge.className}`}
                     >
                       {node.status === "locked" && (
                         <Lock className="h-3 w-3" strokeWidth={1.5} />
@@ -202,42 +176,28 @@ export function NodeDrawer({
                 })()}
 
                 {node.isRemedial && (
-                  <span
-                    className={`inline-flex items-center gap-1 border px-2 py-0.5 text-xs font-medium ${
-                      isOpenCode
-                        ? "rounded-[4px] border-[#ff9f0a] bg-[#302c2c] text-[#ff9f0a]"
-                        : "rounded-md border-amber-200 bg-amber-50 text-[#D97706]"
-                    }`}
-                  >
+                  <span className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--plpg-warning)]/35 bg-[var(--plpg-warning)]/10 px-2 py-0.5 text-xs font-medium text-[var(--plpg-warning)]">
                     <GitBranch className="h-3 w-3" strokeWidth={1.5} />
                     Remedial
                   </span>
                 )}
               </div>
 
-              <div className="mt-2.5 flex items-start gap-2.5">
+              <div className="mt-3 flex items-start gap-2.5">
                 <TopicIcon
                   slug={node.iconKey}
                   title={node.title}
                   category={node.category}
                   size={20}
-                  surfaceHex={isOpenCode ? "#201d1d" : "#FFFFFF"}
+                  surfaceHex={surfaceHex}
                   className="mt-0.5"
                 />
-                <h2
-                  className={`text-lg leading-snug ${
-                    isOpenCode ? "font-bold text-[#fdfcfc]" : "font-medium text-[#18181B]"
-                  }`}
-                >
+                <h2 className="text-lg font-medium leading-snug text-[var(--plpg-text-primary)]">
                   {node.title}
                 </h2>
               </div>
 
-              <div
-                className={`mt-2 flex flex-wrap items-center gap-4 font-mono text-xs tabular-nums ${
-                  isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
-                }`}
-              >
+              <div className="mt-2.5 flex flex-wrap items-center gap-4 font-mono text-xs text-[var(--plpg-text-muted)] tabular-nums">
                 <span>ID: {node.id}</span>
                 <span className="inline-flex items-center gap-1">
                   <Layers className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -254,40 +214,27 @@ export function NodeDrawer({
               type="button"
               onClick={onClose}
               aria-label="Close module drawer"
-              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center border focus-visible:outline-2 ${
-                isOpenCode
-                  ? "rounded-[4px] border-[#646262] text-[#9a9898] hover:bg-[#302c2c] hover:text-[#fdfcfc] focus-visible:outline-[#007aff]"
-                  : "rounded-lg border-zinc-200 text-zinc-500 hover:bg-zinc-50 hover:text-[#18181B] focus-visible:outline-[#2563EB]"
-              }`}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[var(--plpg-border-subtle)] text-[var(--plpg-text-muted)] transition-colors duration-150 hover:bg-[var(--plpg-bg-elevated)] hover:text-[var(--plpg-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--plpg-accent)]"
             >
               <X className="h-4 w-4" strokeWidth={1.5} />
             </button>
           </div>
 
           {/* Scrollable Body */}
-          <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+          <div className="flex-1 space-y-6 overflow-y-auto scroll-smooth px-6 py-5">
             {recalibrationNotice && (
               <div
                 role="status"
-                className={`flex items-start gap-2.5 border px-3.5 py-3 text-xs ${
-                  isOpenCode
-                    ? "rounded-[4px] border-[#ff9f0a] bg-[#302c2c] text-[#fdfcfc]"
-                    : "rounded-xl border-amber-200 bg-amber-50/80 text-amber-950"
-                }`}
+                className="flex items-start gap-2.5 rounded-[10px] border border-[var(--plpg-warning)]/35 bg-[var(--plpg-warning)]/10 px-3.5 py-3 text-xs text-[var(--plpg-text-primary)]"
               >
                 <AlertTriangle
-                  className="mt-0.5 h-4 w-4 shrink-0"
-                  style={{ color: isOpenCode ? "#ff9f0a" : "#D97706" }}
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--plpg-warning)]"
                   strokeWidth={1.5}
                 />
                 <div>
                   <p className="font-medium">{recalibrationNotice.message}</p>
                   {recalibrationNotice.source && (
-                    <p
-                      className={`mt-0.5 font-mono text-[11px] ${
-                        isOpenCode ? "text-[#9a9898]" : "text-amber-800"
-                      }`}
-                    >
+                    <p className="mt-0.5 font-mono text-[11px] text-[var(--plpg-text-secondary)]">
                       Recalibration source: {recalibrationNotice.source}
                     </p>
                   )}
@@ -298,48 +245,28 @@ export function NodeDrawer({
             {error && (
               <div
                 role="alert"
-                className={`border px-3.5 py-3 text-xs ${
-                  isOpenCode
-                    ? "rounded-[4px] border-[#ff3b30] bg-[#302c2c] text-[#fdfcfc]"
-                    : "rounded-xl border-red-200 bg-red-50 text-red-800"
-                }`}
+                className="rounded-[10px] border border-[var(--plpg-danger)]/40 bg-[var(--plpg-danger)]/10 px-3.5 py-3 text-xs text-[var(--plpg-text-primary)]"
               >
                 {error}
               </div>
             )}
 
             <div>
-              <h3
-                className={`text-xs font-medium ${
-                  isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
-                }`}
-              >
+              <h3 className="text-xs font-medium text-[var(--plpg-text-muted)]">
                 Overview
               </h3>
-              <p
-                className={`mt-1.5 text-sm leading-relaxed ${
-                  isOpenCode ? "text-[#fdfcfc]/90" : "text-zinc-700"
-                }`}
-              >
+              <p className="mt-1.5 text-sm leading-relaxed text-[var(--plpg-text-secondary)]">
                 {node.description}
               </p>
             </div>
 
             {/* Prerequisites */}
             <div>
-              <h3
-                className={`text-xs font-medium ${
-                  isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
-                }`}
-              >
+              <h3 className="text-xs font-medium text-[var(--plpg-text-muted)]">
                 Prerequisites ({node.prerequisites.length})
               </h3>
               {node.prerequisites.length === 0 ? (
-                <p
-                  className={`mt-1.5 text-xs ${
-                    isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
-                  }`}
-                >
+                <p className="mt-1.5 text-xs text-[var(--plpg-text-secondary)]">
                   Foundational entry module — no prior prerequisites required.
                 </p>
               ) : (
@@ -352,14 +279,10 @@ export function NodeDrawer({
                         key={prereqId}
                         type="button"
                         onClick={() => onSelectNode(prereqId)}
-                        className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs transition-colors duration-150 focus-visible:outline-2 ${
-                          isOpenCode
-                            ? isDone
-                              ? "rounded-[4px] border-[#30d158] bg-[#302c2c] text-[#30d158] hover:bg-[#3a3535] focus-visible:outline-[#007aff]"
-                              : "rounded-[4px] border-[#646262] bg-[#302c2c] text-[#fdfcfc] hover:bg-[#3a3535] focus-visible:outline-[#007aff]"
-                            : isDone
-                              ? "rounded-lg border-emerald-200 bg-emerald-50 text-[#059669] hover:bg-emerald-100/70 focus-visible:outline-[#2563EB]"
-                              : "rounded-lg border-zinc-200 bg-[#F4F4F5] text-zinc-700 hover:bg-zinc-200/70 focus-visible:outline-[#2563EB]"
+                        className={`inline-flex items-center gap-1.5 rounded-[8px] border px-2.5 py-1.5 text-xs transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--plpg-accent)] ${
+                          isDone
+                            ? "border-[var(--plpg-success)]/35 bg-[var(--plpg-success)]/10 text-[var(--plpg-success)] hover:bg-[var(--plpg-success)]/15"
+                            : "border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] text-[var(--plpg-text-primary)] hover:border-[var(--plpg-border-strong)] hover:bg-[var(--plpg-bg-elevated)]"
                         }`}
                       >
                         <span className="font-mono text-[11px]">{prereqId}</span>
@@ -377,11 +300,7 @@ export function NodeDrawer({
 
             {/* Curated Resources */}
             <div>
-              <h3
-                className={`text-xs font-medium ${
-                  isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
-                }`}
-              >
+              <h3 className="text-xs font-medium text-[var(--plpg-text-muted)]">
                 Curated resources
               </h3>
               <ul className="mt-2 space-y-2">
@@ -391,11 +310,7 @@ export function NodeDrawer({
                     return (
                       <li
                         key={`${resource.title}-${index}`}
-                        className={`border px-3.5 py-2.5 text-xs ${
-                          isOpenCode
-                            ? "rounded-[4px] border-[#646262] bg-[#302c2c] text-[#9a9898]"
-                            : "rounded-xl border-zinc-200 bg-zinc-50 text-zinc-500"
-                        }`}
+                        className="rounded-[10px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] px-3.5 py-2.5 text-xs text-[var(--plpg-text-muted)]"
                       >
                         {resource.title} (unsafe URL blocked)
                       </li>
@@ -407,28 +322,18 @@ export function NodeDrawer({
                         href={safeUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className={`flex items-center justify-between gap-3 border px-3.5 py-2.5 text-sm transition-colors duration-150 focus-visible:outline-2 ${
-                          isOpenCode
-                            ? "rounded-[4px] border-[#646262] bg-[#302c2c] text-[#fdfcfc] underline decoration-[#646262] underline-offset-4 hover:border-[#007aff] hover:text-[#007aff] focus-visible:outline-[#007aff]"
-                            : "rounded-xl border-zinc-200 bg-[#F4F4F5] text-[#18181B] hover:border-zinc-300 hover:bg-zinc-100 focus-visible:outline-[#2563EB]"
-                        }`}
+                        className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--plpg-text-primary)] transition-[background-color,border-color] duration-150 hover:border-[var(--plpg-border-strong)] hover:bg-[var(--plpg-bg-elevated)] focus-visible:outline-2 focus-visible:outline-[var(--plpg-accent)]"
                       >
                         <div className="min-w-0">
                           <span className="block truncate font-medium">
                             {resource.title}
                           </span>
-                          <span
-                            className={`mt-0.5 block font-mono text-[11px] ${
-                              isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
-                            }`}
-                          >
+                          <span className="mt-0.5 block font-mono text-[11px] text-[var(--plpg-text-muted)]">
                             {resource.type}
                           </span>
                         </div>
                         <ExternalLink
-                          className={`h-4 w-4 shrink-0 ${
-                            isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
-                          }`}
+                          className="h-4 w-4 shrink-0 text-[var(--plpg-text-muted)]"
                           strokeWidth={1.5}
                           aria-hidden="true"
                         />
@@ -443,20 +348,10 @@ export function NodeDrawer({
             {node.papers && node.papers.length > 0 && (
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <h3
-                    className={`text-xs font-medium ${
-                      isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
-                    }`}
-                  >
+                  <h3 className="text-xs font-medium text-[var(--plpg-text-muted)]">
                     Key papers
                   </h3>
-                  <span
-                    className={`border px-2 py-0.5 font-mono text-[11px] ${
-                      isOpenCode
-                        ? "rounded-[4px] border-[#646262] bg-[#302c2c] text-[#9a9898]"
-                        : "rounded border-zinc-200 bg-white text-zinc-500"
-                    }`}
-                  >
+                  <span className="rounded-[5px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] px-2 py-0.5 font-mono text-[11px] text-[var(--plpg-text-muted)]">
                     Semantic Scholar
                   </span>
                 </div>
@@ -472,31 +367,19 @@ export function NodeDrawer({
                           href={safeUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className={`flex items-start justify-between gap-3 border px-3.5 py-2.5 text-sm transition-colors duration-150 focus-visible:outline-2 ${
-                            isOpenCode
-                              ? "rounded-[4px] border-[#646262] bg-[#302c2c] text-[#fdfcfc] hover:border-[#007aff] focus-visible:outline-[#007aff]"
-                              : "rounded-xl border-zinc-200 bg-[#F4F4F5] text-[#18181B] hover:border-zinc-300 hover:bg-zinc-100 focus-visible:outline-[#2563EB]"
-                          }`}
+                          className="flex items-start justify-between gap-3 rounded-[10px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--plpg-text-primary)] transition-[background-color,border-color] duration-150 hover:border-[var(--plpg-border-strong)] hover:bg-[var(--plpg-bg-elevated)] focus-visible:outline-2 focus-visible:outline-[var(--plpg-accent)]"
                         >
                           <div className="min-w-0">
                             <span className="block font-medium leading-snug">
                               {paper.title}
                             </span>
-                            <span
-                              className={`mt-1 block truncate text-xs ${
-                                isOpenCode ? "text-[#9a9898]" : "text-zinc-600"
-                              }`}
-                            >
+                            <span className="mt-1 block truncate text-xs text-[var(--plpg-text-secondary)]">
                               {paper.authors.join(", ")}
                             </span>
-                            <span
-                              className={`mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums ${
-                                isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
-                              }`}
-                            >
+                            <span className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] text-[var(--plpg-text-muted)] tabular-nums">
                               <span>{paper.year}</span>
                               {paper.venue && (
-                                <span className="truncate max-w-[160px]">
+                                <span className="max-w-[160px] truncate">
                                   · {paper.venue}
                                 </span>
                               )}
@@ -508,9 +391,7 @@ export function NodeDrawer({
                             </span>
                           </div>
                           <ExternalLink
-                            className={`mt-0.5 h-4 w-4 shrink-0 ${
-                              isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
-                            }`}
+                            className="mt-0.5 h-4 w-4 shrink-0 text-[var(--plpg-text-muted)]"
                             strokeWidth={1.5}
                             aria-hidden="true"
                           />
@@ -523,85 +404,43 @@ export function NodeDrawer({
             )}
 
             {/* Checkpoint Quiz Section */}
-            <div
-              className={`border-t pt-5 ${
-                isOpenCode
-                  ? "border-[rgba(253,252,252,0.14)]"
-                  : "border-zinc-200"
-              }`}
-            >
+            <div className="border-t border-[var(--plpg-border-subtle)] pt-5">
               <div className="flex items-center justify-between gap-2">
-                <h3
-                  className={`text-sm font-medium ${
-                    isOpenCode ? "text-[#fdfcfc]" : "text-[#18181B]"
-                  }`}
-                >
+                <h3 className="text-sm font-medium text-[var(--plpg-text-primary)]">
                   Checkpoint quiz
                 </h3>
-                <span
-                  className={`font-mono text-xs tabular-nums ${
-                    isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
-                  }`}
-                >
+                <span className="font-mono text-xs text-[var(--plpg-text-muted)] tabular-nums">
                   Pass: {requiredCorrect}/{node.checkpointQuiz.length}
                 </span>
               </div>
 
               {node.status === "locked" && (
-                <div
-                  className={`mt-3 border p-4 text-xs space-y-2 ${
-                    isOpenCode
-                      ? "rounded-[4px] border-[#646262] bg-[#302c2c] text-[#9a9898]"
-                      : "rounded-xl border-zinc-200 bg-[#F4F4F5] text-zinc-600"
-                  }`}
-                >
-                  <p
-                    className={`font-medium ${
-                      isOpenCode ? "text-[#fdfcfc]" : "text-[#18181B]"
-                    }`}
-                  >
+                <div className="mt-3 space-y-2 rounded-[10px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] p-4 text-xs text-[var(--plpg-text-secondary)]">
+                  <p className="font-medium text-[var(--plpg-text-primary)]">
                     Module locked until prerequisites are completed
                   </p>
                   <p>
-                    Pass the checkpoint quiz on each incomplete prerequisite
-                    above to unlock this assessment.
+                    Pass the checkpoint quiz on each incomplete prerequisite above to unlock this assessment.
                   </p>
                 </div>
               )}
 
               {node.status === "completed" && !showReviewQuiz && (
-                <div
-                  className={`mt-3 border p-4 space-y-2 ${
-                    isOpenCode
-                      ? "rounded-[4px] border-[#30d158] bg-[#302c2c]"
-                      : "rounded-xl border-emerald-200 bg-emerald-50"
-                  }`}
-                >
+                <div className="mt-3 space-y-2 rounded-[10px] border border-[var(--plpg-success)]/35 bg-[var(--plpg-success)]/10 p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="inline-flex items-center gap-1.5 text-xs font-medium"
-                      style={{ color: isOpenCode ? "#30d158" : "#059669" }}
-                    >
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--plpg-success)]">
                       <CheckCircle2 className="h-4 w-4" strokeWidth={1.5} />
                       Checkpoint passed
                     </span>
                     <button
                       type="button"
                       onClick={() => setShowReviewQuiz(true)}
-                      className={`text-xs font-medium underline underline-offset-2 ${
-                        isOpenCode
-                          ? "text-[#fdfcfc] hover:text-[#007aff]"
-                          : "text-[#059669] hover:text-emerald-800"
-                      }`}
+                      className="text-xs font-medium text-[var(--plpg-text-primary)] transition-colors duration-150 hover:text-[var(--plpg-accent)]"
                     >
                       Review questions
                     </button>
                   </div>
-                  <p
-                    className={`text-xs ${
-                      isOpenCode ? "text-[#9a9898]" : "text-emerald-900"
-                    }`}
-                  >
+                  <p className="text-xs text-[var(--plpg-text-secondary)]">
                     Downstream modules depending on this step are now unlocked.
                   </p>
                 </div>
@@ -611,16 +450,8 @@ export function NodeDrawer({
                 <form onSubmit={handleSubmit} className="mt-4 space-y-5">
                   {node.checkpointQuiz.map((q, qIdx) => (
                     <fieldset key={qIdx} className="space-y-2">
-                      <legend
-                        className={`text-xs font-medium leading-relaxed ${
-                          isOpenCode ? "text-[#fdfcfc]" : "text-[#18181B]"
-                        }`}
-                      >
-                        <span
-                          className={`mr-1.5 font-mono ${
-                            isOpenCode ? "text-[#9a9898]" : "text-zinc-400"
-                          }`}
-                        >
+                      <legend className="text-xs font-medium leading-relaxed text-[var(--plpg-text-primary)]">
+                        <span className="mr-1.5 font-mono text-[var(--plpg-text-muted)]">
                           {qIdx + 1}.
                         </span>
                         {q.question}
@@ -631,14 +462,10 @@ export function NodeDrawer({
                           return (
                             <label
                               key={optIdx}
-                              className={`flex min-h-[40px] cursor-pointer items-start gap-2.5 border px-3 py-2 text-xs transition-colors duration-150 ${
-                                isOpenCode
-                                  ? selected
-                                    ? "rounded-[4px] border-[#007aff] bg-[#302c2c] text-[#fdfcfc]"
-                                    : "rounded-[4px] border-[#646262] bg-[#201d1d] text-[#9a9898] hover:text-[#fdfcfc]"
-                                  : selected
-                                    ? "rounded-lg border-[#2563EB] bg-blue-50/70 text-[#18181B]"
-                                    : "rounded-lg border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+                              className={`flex min-h-[40px] cursor-pointer items-start gap-2.5 rounded-[8px] border px-3 py-2 text-xs transition-[background-color,border-color,color] duration-150 ${
+                                selected
+                                  ? "border-[var(--plpg-accent)]/60 bg-[var(--plpg-accent-soft)] text-[var(--plpg-text-primary)]"
+                                  : "border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] text-[var(--plpg-text-secondary)] hover:border-[var(--plpg-border-strong)] hover:text-[var(--plpg-text-primary)]"
                               }`}
                             >
                               <input
@@ -649,11 +476,7 @@ export function NodeDrawer({
                                   isRecalibrating || node.status === "completed"
                                 }
                                 onChange={() => onSelectAnswer(qIdx, optIdx)}
-                                className={`mt-0.5 ${
-                                  isOpenCode
-                                    ? "accent-[#007aff]"
-                                    : "accent-[#2563EB]"
-                                }`}
+                                className="mt-0.5 accent-[var(--plpg-accent)]"
                               />
                               <span className="leading-snug">{option}</span>
                             </label>
@@ -666,11 +489,7 @@ export function NodeDrawer({
                   {lastOutcome && !lastOutcome.completed && (
                     <div
                       role="status"
-                      className={`border px-3.5 py-3 text-xs ${
-                        isOpenCode
-                          ? "rounded-[4px] border-[#ff9f0a] bg-[#302c2c] text-[#fdfcfc]"
-                          : "rounded-xl border-amber-200 bg-amber-50 text-amber-950"
-                      }`}
+                      className="rounded-[10px] border border-[var(--plpg-warning)]/35 bg-[var(--plpg-warning)]/10 px-3.5 py-3 text-xs text-[var(--plpg-text-primary)]"
                     >
                       Scored {lastOutcome.evaluation.correctCount}/
                       {lastOutcome.evaluation.totalCount} (needed{" "}
@@ -685,11 +504,7 @@ export function NodeDrawer({
                     <button
                       type="submit"
                       disabled={!allQuestionsAnswered || isRecalibrating}
-                      className={`w-full text-sm font-medium transition-colors duration-150 focus-visible:outline-2 disabled:cursor-not-allowed ${
-                        isOpenCode
-                          ? "rounded-[4px] border border-[#646262] bg-[#201d1d] px-5 py-2.5 text-[#fdfcfc] hover:bg-[#302c2c] disabled:opacity-45 focus-visible:outline-[#007aff]"
-                          : "rounded-lg bg-[#18181B] px-4 py-2.5 text-white hover:bg-zinc-800 active:scale-[0.98] disabled:bg-zinc-300 disabled:text-zinc-600 focus-visible:outline-[#2563EB]"
-                      }`}
+                      className="w-full rounded-[8px] bg-[var(--plpg-accent-solid)] px-4 py-2.5 text-sm font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-[background-color,transform,opacity] duration-150 hover:bg-[var(--plpg-accent-hover)] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-[var(--plpg-accent)] disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       {isRecalibrating
                         ? "Recalibrating learning path..."

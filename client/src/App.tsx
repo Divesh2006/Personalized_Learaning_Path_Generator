@@ -1,3 +1,4 @@
+import { AnimatePresence } from "framer-motion";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import type { UiTheme } from "./scene/themePalette.ts";
 import {
@@ -91,7 +92,6 @@ export default function App() {
 
   const showLandingPage = !activePath || showLanding;
   const showOnboarding = Boolean(activePath) && showNewPathModal && !showLanding;
-  const isOpenCode = theme === "opencode";
 
   if (showLandingPage) {
     return (
@@ -100,15 +100,13 @@ export default function App() {
         savedPathTopic={activePath?.topic}
         isGenerating={isGenerating}
         error={error}
+        theme={theme}
         onClearError={clearError}
         onResumeWorkspace={
           activePath ? () => setShowLanding(false) : undefined
         }
         onSelectThemePreference={(nextTheme) => {
           setTheme(nextTheme);
-          if (activePath) {
-            setShowLanding(false);
-          }
         }}
         onGenerate={async (input) => {
           const created = await generatePath(input);
@@ -123,11 +121,7 @@ export default function App() {
   }
 
   return (
-    <main
-      className={`relative h-screen w-screen overflow-hidden ${
-        isOpenCode ? "bg-[#201d1d] text-[#fdfcfc]" : "bg-[#F4F4F5] text-[#18181B]"
-      }`}
-    >
+    <main className="relative h-screen w-screen overflow-hidden bg-[var(--plpg-bg-canvas)] text-[var(--plpg-text-primary)] transition-colors duration-200">
       {activePath && (
         <>
           <StudioHud
@@ -167,13 +161,7 @@ export default function App() {
           {viewMode === "3d" ? (
             <Suspense
               fallback={
-                <div
-                  className={`flex h-full w-full items-center justify-center font-mono text-xs ${
-                    isOpenCode
-                      ? "bg-[#201d1d] text-[#9a9898]"
-                      : "bg-[#F4F4F5] text-zinc-500"
-                  }`}
-                >
+                <div className="flex h-full w-full items-center justify-center bg-[var(--plpg-bg-canvas)] font-mono text-xs text-[var(--plpg-text-muted)]">
                   Loading 3D workspace...
                 </div>
               }
@@ -248,23 +236,25 @@ export default function App() {
         </>
       )}
 
-      {showOnboarding && (
-        <OnboardingForm
-          isGenerating={isGenerating}
-          error={error}
-          canDismiss={Boolean(activePath)}
-          theme={theme}
-          onChangeTheme={setTheme}
-          onDismiss={() => setShowNewPathModal(false)}
-          onClearError={clearError}
-          onGenerate={async (input) => {
-            const created = await generatePath(input);
-            if (created) {
-              setShowNewPathModal(false);
-            }
-          }}
-        />
-      )}
+      <AnimatePresence>
+        {showOnboarding && (
+          <OnboardingForm
+            isGenerating={isGenerating}
+            error={error}
+            canDismiss={Boolean(activePath)}
+            theme={theme}
+            onChangeTheme={setTheme}
+            onDismiss={() => setShowNewPathModal(false)}
+            onClearError={clearError}
+            onGenerate={async (input) => {
+              const created = await generatePath(input);
+              if (created) {
+                setShowNewPathModal(false);
+              }
+            }}
+          />
+        )}
+      </AnimatePresence>
     </main>
   );
 }

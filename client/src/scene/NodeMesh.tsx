@@ -86,12 +86,12 @@ function getBadgeClasses(
   isSelected: boolean,
   theme: UiTheme
 ): string {
-  const isOpenCode = theme === "opencode";
-  const ringOffset = isOpenCode
-    ? "ring-offset-[#201d1d]"
-    : "ring-offset-[#F4F4F5]";
-  const remedialColor = isOpenCode ? "ring-[#ff9f0a]" : "ring-[#D97706]";
-  const selectedColor = isOpenCode ? "ring-[#007aff]" : "ring-[#2563EB]";
+  const isLight = theme === "studio";
+  const ringOffset = isLight
+    ? "ring-offset-[#f6f5f2]"
+    : "ring-offset-[#0e1015]";
+  const remedialColor = isLight ? "ring-[#b87b28]" : "ring-[#d49a45]";
+  const selectedColor = isLight ? "ring-[#3b6fd8]" : "ring-[#5b8def]";
 
   const ringClass = node.isRemedial
     ? `ring-2 ${remedialColor} ring-offset-1 ${ringOffset}`
@@ -100,20 +100,20 @@ function getBadgeClasses(
       : "";
 
   if (node.status === "completed") {
-    return isOpenCode
-      ? `bg-[#30d158] text-[#201d1d] border-[#30d158] ${ringClass}`
-      : `bg-[#059669] text-white border-[#059669] ${ringClass}`;
+    return isLight
+      ? `bg-[#2e8b62] text-white border-[#2e8b62] ${ringClass}`
+      : `bg-[#4bb583] text-[#0e1015] border-[#4bb583] ${ringClass}`;
   }
 
   if (node.status === "available") {
-    return isOpenCode
-      ? `bg-[#302c2c] text-[#fdfcfc] border-[#646262] ${ringClass}`
-      : `bg-[#18181B] text-white border-[#18181B] ${ringClass}`;
+    return isLight
+      ? `bg-[#1f232c] text-white border-[#1f232c] ${ringClass}`
+      : `bg-[#1a1e28] text-[#eef0f6] border-[#5b8def]/60 ${ringClass}`;
   }
 
-  return isOpenCode
-    ? `bg-[#201d1d] text-[#9a9898] border-[#646262] ${ringClass}`
-    : `bg-[#D4D4D8] text-zinc-700 border-zinc-400/80 ${ringClass}`;
+  return isLight
+    ? `bg-[#eae8e2] text-[#525763] border-[#c8c4bb] ${ringClass}`
+    : `bg-[#14171f] text-[#a0a6b5] border-[#363e50] ${ringClass}`;
 }
 
 export function NodeMesh({
@@ -177,7 +177,8 @@ export function NodeMesh({
 
   const showChip = lodMode === "chip" || (lodMode === "badge" && isHovered);
   const showFullCard = lodMode === "card";
-  const isOpenCode = theme === "opencode";
+  const isLight = theme === "studio";
+  const chipSurfaceHex = isLight ? "#fcfbf9" : "#1a1e28";
 
   return (
     <group
@@ -255,7 +256,7 @@ export function NodeMesh({
               bottom: "-3px",
               height: `${effectiveLeaderPx + 3}px`,
               backgroundColor: colors.line,
-              opacity: node.status === "locked" ? 0.55 : 0.85,
+              opacity: node.status === "locked" ? 0.5 : 0.85,
             }}
           />
 
@@ -277,11 +278,11 @@ export function NodeMesh({
               }}
               onMouseEnter={() => onHoverChange(node.id)}
               onMouseLeave={() => onHoverChange(null)}
-              className={`pointer-events-auto relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] font-medium tabular-nums transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-[var(--plpg-accent)] ${
-                isOpenCode ? "" : "shadow-xs"
-              } ${getBadgeClasses(node, isSelected, theme)} ${
-                isHovered ? "scale-[1.08]" : "scale-100"
-              }`}
+              className={`pointer-events-auto relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] font-medium tabular-nums shadow-xs transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-[var(--plpg-accent)] ${getBadgeClasses(
+                node,
+                isSelected,
+                theme
+              )} ${isHovered ? "scale-[1.08]" : "scale-100"}`}
             >
               <span>{formattedNumber}</span>
               {node.status === "available" && (
@@ -300,10 +301,10 @@ export function NodeMesh({
             {!showFullCard && (
               <div
                 aria-hidden={!showChip}
-                className={`pointer-events-none ml-2 flex items-center gap-1.5 border px-2.5 py-1 transition-all duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                  isOpenCode
-                    ? "rounded-[4px] border-[#646262] bg-[#302c2c] text-[#fdfcfc]"
-                    : "rounded-md border-zinc-200/90 bg-white/95 text-[#18181B] shadow-xs backdrop-blur-xs"
+                className={`pointer-events-none ml-2 flex items-center gap-1.5 rounded-[8px] border px-2.5 py-1 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                  isLight
+                    ? "border-[rgba(24,26,32,0.1)] bg-[#fcfbf9]/95 text-[#181a20] shadow-xs backdrop-blur-xs"
+                    : "border-[rgba(238,240,246,0.12)] bg-[#1a1e28]/95 text-[#eef0f6] shadow-xs backdrop-blur-xs"
                 } ${
                   showChip
                     ? "translate-x-0 opacity-100"
@@ -316,7 +317,7 @@ export function NodeMesh({
                   title={node.title}
                   category={node.category}
                   size={13}
-                  surfaceHex={isOpenCode ? "#302c2c" : "#FFFFFF"}
+                  surfaceHex={chipSurfaceHex}
                 />
                 <span className="truncate text-xs font-medium">
                   {node.title}
@@ -335,16 +336,16 @@ export function NodeMesh({
             {/* LOD: MODULE full label card for selected node only */}
             {showFullCard && (
               <div
-                className={`pointer-events-none absolute bottom-9 left-3.5 -translate-x-1/2 border px-3.5 py-2.5 ${
-                  isOpenCode
-                    ? "rounded-[4px] border-[#646262] bg-[#302c2c] text-[#fdfcfc]"
-                    : "rounded-xl border-zinc-200 bg-white/95 text-[#18181B] shadow-md backdrop-blur-xs"
+                className={`pointer-events-none absolute bottom-9 left-3.5 -translate-x-1/2 rounded-[12px] border px-3.5 py-2.5 ${
+                  isLight
+                    ? "border-[rgba(24,26,32,0.1)] bg-[#fcfbf9]/95 text-[#181a20] shadow-md backdrop-blur-xs"
+                    : "border-[rgba(238,240,246,0.12)] bg-[#1a1e28]/95 text-[#eef0f6] shadow-md backdrop-blur-xs"
                 }`}
                 style={{ width: "216px" }}
               >
                 <div
                   className={`flex items-center justify-between gap-2 font-mono text-[10px] tabular-nums ${
-                    isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
+                    isLight ? "text-[#7a808e]" : "text-[#707789]"
                   }`}
                 >
                   <span className="truncate">{node.id}</span>
@@ -356,7 +357,7 @@ export function NodeMesh({
                     title={node.title}
                     category={node.category}
                     size={14}
-                    surfaceHex={isOpenCode ? "#302c2c" : "#FFFFFF"}
+                    surfaceHex={chipSurfaceHex}
                     className="mt-0.5"
                   />
                   <p className="line-clamp-2 text-xs font-medium leading-snug">

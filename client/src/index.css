@@ -1,63 +1,79 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 :root,
 [data-theme="studio"] {
-  --plpg-bg-canvas: #f4f4f5;
-  --plpg-bg-surface: #ffffff;
-  --plpg-bg-elevated: #f4f4f5;
+  --plpg-bg-canvas: #f6f5f2;
+  --plpg-bg-surface: #fcfbf9;
+  --plpg-bg-elevated: #ffffff;
+  --plpg-bg-hover: #efede8;
   --plpg-bg-input: #ffffff;
-  --plpg-text-primary: #18181b;
-  --plpg-text-secondary: #52525b;
-  --plpg-text-muted: #71717a;
-  --plpg-text-input: #18181b;
-  --plpg-border-subtle: #e4e4e7;
-  --plpg-border-strong: #d4d4d8;
-  --plpg-accent: #2563eb;
-  --plpg-accent-hover: #1d4ed8;
-  --plpg-success: #059669;
-  --plpg-warning: #d97706;
-  --plpg-danger: #dc2626;
-  --plpg-font-ui: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --plpg-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --plpg-text-primary: #181a20;
+  --plpg-text-secondary: #525763;
+  --plpg-text-muted: #7a808e;
+  --plpg-text-input: #181a20;
+  --plpg-border-subtle: rgba(24, 26, 32, 0.08);
+  --plpg-border-strong: rgba(24, 26, 32, 0.16);
+  --plpg-accent: #3b6fd8;
+  --plpg-accent-solid: #3b6fd8;
+  --plpg-accent-hover: #2f5ec0;
+  --plpg-accent-soft: rgba(59, 111, 216, 0.1);
+  --plpg-success: #2e8b62;
+  --plpg-warning: #b87b28;
+  --plpg-danger: #c84b4b;
+  --plpg-font-ui: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --plpg-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --plpg-radius-panel: 16px;
   --plpg-radius-card: 12px;
   --plpg-radius-control: 8px;
   --plpg-radius-input: 8px;
-  --plpg-selection-bg: #dbeafe;
-  --plpg-selection-fg: #18181b;
+  --plpg-selection-bg: rgba(59, 111, 216, 0.16);
+  --plpg-selection-fg: #181a20;
 }
 
 [data-theme="opencode"] {
-  --font-sans: "Berkeley Mono", "IBM Plex Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --font-mono: "Berkeley Mono", "IBM Plex Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --plpg-bg-canvas: #201d1d;
-  --plpg-bg-surface: #201d1d;
-  --plpg-bg-elevated: #302c2c;
-  --plpg-bg-input: #f8f7f7;
-  --plpg-text-primary: #fdfcfc;
-  --plpg-text-secondary: #9a9898;
-  --plpg-text-muted: #8a888b;
-  --plpg-text-input: #201d1d;
-  --plpg-border-subtle: rgba(253, 252, 252, 0.14);
-  --plpg-border-strong: #646262;
-  --plpg-accent: #007aff;
-  --plpg-accent-hover: #0056b3;
-  --plpg-success: #30d158;
-  --plpg-warning: #ff9f0a;
-  --plpg-danger: #ff3b30;
-  --plpg-font-ui: "Berkeley Mono", "IBM Plex Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --plpg-font-mono: "Berkeley Mono", "IBM Plex Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --plpg-radius-panel: 4px;
-  --plpg-radius-card: 4px;
-  --plpg-radius-control: 4px;
-  --plpg-radius-input: 6px;
-  --plpg-selection-bg: #007aff;
-  --plpg-selection-fg: #fdfcfc;
+  --plpg-bg-canvas: #0e1015;
+  --plpg-bg-surface: #14171f;
+  --plpg-bg-elevated: #1a1e28;
+  --plpg-bg-hover: #212633;
+  --plpg-bg-input: #14171f;
+  --plpg-text-primary: #eef0f6;
+  --plpg-text-secondary: #a0a6b5;
+  --plpg-text-muted: #707789;
+  --plpg-text-input: #eef0f6;
+  --plpg-border-subtle: rgba(238, 240, 246, 0.08);
+  --plpg-border-strong: rgba(238, 240, 246, 0.16);
+  --plpg-accent: #5b8def;
+  --plpg-accent-solid: #3b6fd8;
+  --plpg-accent-hover: #4a7ee6;
+  --plpg-accent-soft: rgba(91, 141, 239, 0.12);
+  --plpg-success: #4bb583;
+  --plpg-warning: #d49a45;
+  --plpg-danger: #d96363;
+  --plpg-font-ui: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --plpg-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --plpg-radius-panel: 16px;
+  --plpg-radius-card: 12px;
+  --plpg-radius-control: 8px;
+  --plpg-radius-input: 8px;
+  --plpg-selection-bg: rgba(91, 141, 239, 0.28);
+  --plpg-selection-fg: #eef0f6;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 84px;
+  scrollbar-gutter: stable;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 html,
@@ -68,11 +84,75 @@ body,
   background-color: var(--plpg-bg-canvas);
   color: var(--plpg-text-primary);
   font-family: var(--plpg-font-ui);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 ::selection {
   background-color: var(--plpg-selection-bg);
   color: var(--plpg-selection-fg);
+}
+
+/* Subtle custom scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--plpg-border-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--plpg-border-strong);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--plpg-text-muted);
+}
+
+/* Refined range input */
+input[type="range"].plpg-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--plpg-border-strong);
+  outline: none;
+}
+
+input[type="range"].plpg-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--plpg-accent);
+  border: 2px solid var(--plpg-bg-elevated);
+  cursor: pointer;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+input[type="range"].plpg-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+input[type="range"].plpg-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--plpg-accent);
+  border: 2px solid var(--plpg-bg-elevated);
+  cursor: pointer;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes plpgVignettePulse {
@@ -88,12 +168,12 @@ body,
 }
 
 .plpg-vignette-pulse {
-  animation: plpgVignettePulse 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: plpgVignettePulse 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes plpgReducedCrossfade {
   0% {
-    opacity: 0.28;
+    opacity: 0.24;
   }
   100% {
     opacity: 0;

@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from "framer-motion";
 import { CheckCircle2, ChevronRight, Clock, GitBranch, Lock } from "lucide-react";
 import { useMemo } from "react";
 import { TopicIcon } from "../icons/index.ts";
@@ -13,6 +14,8 @@ export interface ListViewProps {
   webglFallbackNotice?: boolean;
 }
 
+const EASE_CURVE = [0.22, 1, 0.36, 1] as const;
+
 export function ListView({
   nodes,
   selectedNodeId,
@@ -20,8 +23,10 @@ export function ListView({
   onSelectNode,
   webglFallbackNotice = false,
 }: ListViewProps) {
+  const shouldReduceMotion = useReducedMotion();
   const layout = useMemo(() => computeGraphLayout(nodes), [nodes]);
-  const isOpenCode = theme === "opencode";
+  const isLight = theme === "studio";
+  const cardSurfaceHex = isLight ? "#fcfbf9" : "#14171f";
 
   const layers = useMemo(() => {
     const grouped = new Map<number, LearningNode[]>();
@@ -36,32 +41,27 @@ export function ListView({
   }, [layout.positions, nodes]);
 
   return (
-    <div
-      className={`h-full w-full overflow-y-auto px-4 pb-12 pt-44 min-[1680px]:pt-28 sm:px-8 ${
-        isOpenCode ? "bg-[#201d1d] text-[#fdfcfc]" : "bg-[#F4F4F5] text-[#18181B]"
-      }`}
-    >
-      <div className="mx-auto max-w-4xl space-y-6">
+    <div className="h-full w-full overflow-y-auto scroll-smooth bg-[var(--plpg-bg-canvas)] px-4 pb-14 pt-44 text-[var(--plpg-text-primary)] min-[1680px]:pt-28 sm:px-8">
+      <div className="mx-auto max-w-4xl space-y-8">
         {webglFallbackNotice && (
-          <div
-            className={`border px-4 py-3 text-xs ${
-              isOpenCode
-                ? "rounded-[4px] border-[#ff9f0a] bg-[#302c2c] text-[#fdfcfc]"
-                : "rounded-xl border-amber-200 bg-amber-50 text-amber-900"
-            }`}
-          >
-            WebGL 3D context is unavailable in this browser environment — showing
-            the interactive topological module list instead.
+          <div className="rounded-[10px] border border-[var(--plpg-warning)]/40 bg-[var(--plpg-warning)]/10 px-4 py-3 text-xs text-[var(--plpg-text-primary)]">
+            WebGL 3D context is unavailable in this browser environment — showing the interactive topological module list instead.
           </div>
         )}
 
-        {layers.map(([layerIndex, layerNodes]) => (
-          <section key={layerIndex} className="space-y-2.5">
-            <h2
-              className={`font-mono text-xs font-medium tabular-nums ${
-                isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
-              }`}
-            >
+        {layers.map(([layerIndex, layerNodes], sectionIdx) => (
+          <motion.section
+            key={layerIndex}
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: 0.32,
+              delay: Math.min(sectionIdx * 0.05, 0.25),
+              ease: EASE_CURVE,
+            }}
+            className="space-y-3"
+          >
+            <h2 className="font-mono text-xs font-medium text-[var(--plpg-text-muted)] tabular-nums">
               Layer {layerIndex} · {layerNodes.length}{" "}
               {layerNodes.length === 1 ? "module" : "modules"}
             </h2>
@@ -74,51 +74,31 @@ export function ListView({
                     key={node.id}
                     type="button"
                     onClick={() => onSelectNode(node.id)}
-                    className={`group flex flex-col justify-between border p-4 text-left transition-colors duration-150 focus-visible:outline-2 ${
-                      isOpenCode
-                        ? isSelected
-                          ? "rounded-[4px] border-[#007aff] bg-[#302c2c] focus-visible:outline-[#007aff]"
-                          : "rounded-[4px] border-[#646262] bg-[#302c2c] hover:border-[#9a9898] focus-visible:outline-[#007aff]"
-                        : isSelected
-                          ? "rounded-xl border-[#2563EB] bg-white shadow-sm focus-visible:outline-[#2563EB]"
-                          : "rounded-xl border-zinc-200 bg-white hover:border-zinc-300 focus-visible:outline-[#2563EB]"
+                    className={`group flex flex-col justify-between rounded-[12px] border p-4 text-left transition-[background-color,border-color] duration-150 focus-visible:outline-2 focus-visible:outline-[var(--plpg-accent)] ${
+                      isSelected
+                        ? "border-[var(--plpg-accent)]/60 bg-[var(--plpg-bg-elevated)]"
+                        : "border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-surface)] hover:border-[var(--plpg-border-strong)] hover:bg-[var(--plpg-bg-elevated)]/70"
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`font-mono text-xs tabular-nums ${
-                            isOpenCode ? "text-[#9a9898]" : "text-zinc-500"
-                          }`}
-                        >
+                        <span className="font-mono text-xs text-[var(--plpg-text-muted)] tabular-nums">
                           {node.id}
                         </span>
                         <div className="flex items-center gap-1.5">
                           {node.isRemedial && (
-                            <span
-                              className={`inline-flex items-center gap-1 border px-1.5 py-0.5 text-[11px] font-medium ${
-                                isOpenCode
-                                  ? "rounded-[4px] border-[#ff9f0a] bg-[#201d1d] text-[#ff9f0a]"
-                                  : "rounded border-amber-200 bg-amber-50 text-[#D97706]"
-                              }`}
-                            >
+                            <span className="inline-flex items-center gap-1 rounded-[5px] border border-[var(--plpg-warning)]/35 bg-[var(--plpg-warning)]/10 px-1.5 py-0.5 text-[11px] font-medium text-[var(--plpg-warning)]">
                               <GitBranch className="h-3 w-3" strokeWidth={1.5} />
                               Remedial
                             </span>
                           )}
                           <span
-                            className={`inline-flex items-center gap-1 border px-1.5 py-0.5 text-[11px] font-medium ${
-                              isOpenCode
-                                ? node.status === "completed"
-                                  ? "rounded-[4px] border-[#30d158] bg-[#201d1d] text-[#30d158]"
-                                  : node.status === "available"
-                                    ? "rounded-[4px] border-[#007aff] bg-[#201d1d] text-[#fdfcfc]"
-                                    : "rounded-[4px] border-[#646262] bg-[#201d1d] text-[#9a9898]"
-                                : node.status === "completed"
-                                  ? "rounded border-emerald-200 bg-emerald-50 text-[#059669]"
-                                  : node.status === "available"
-                                    ? "rounded border-blue-200 bg-blue-50 text-[#2563EB]"
-                                    : "rounded border-zinc-200 bg-zinc-100 text-zinc-600"
+                            className={`inline-flex items-center gap-1 rounded-[5px] border px-1.5 py-0.5 text-[11px] font-medium ${
+                              node.status === "completed"
+                                ? "border-[var(--plpg-success)]/35 bg-[var(--plpg-success)]/10 text-[var(--plpg-success)]"
+                                : node.status === "available"
+                                  ? "border-[var(--plpg-accent)]/35 bg-[var(--plpg-accent-soft)] text-[var(--plpg-accent)]"
+                                  : "border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] text-[var(--plpg-text-muted)]"
                             }`}
                           >
                             {node.status === "locked" && (
@@ -139,44 +119,30 @@ export function ListView({
                         </div>
                       </div>
 
-                      <div className="mt-2.5 flex items-start gap-2">
+                      <div className="mt-2.5 flex items-start gap-2.5">
                         <TopicIcon
                           slug={node.iconKey}
                           title={node.title}
                           category={node.category}
                           size={18}
-                          surfaceHex={isOpenCode ? "#302c2c" : "#FFFFFF"}
+                          surfaceHex={cardSurfaceHex}
                           className="mt-0.5"
                         />
-                        <h3 className="text-sm font-medium leading-snug">
+                        <h3 className="text-sm font-medium leading-snug text-[var(--plpg-text-primary)]">
                           {node.title}
                         </h3>
                       </div>
-                      <p
-                        className={`mt-1 line-clamp-2 text-xs leading-relaxed ${
-                          isOpenCode ? "text-[#9a9898]" : "text-zinc-600"
-                        }`}
-                      >
+                      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[var(--plpg-text-secondary)]">
                         {node.description}
                       </p>
                     </div>
 
-                    <div
-                      className={`mt-4 flex items-center justify-between border-t pt-3 font-mono text-[11px] tabular-nums ${
-                        isOpenCode
-                          ? "border-[rgba(253,252,252,0.14)] text-[#9a9898]"
-                          : "border-zinc-100 text-zinc-500"
-                      }`}
-                    >
+                    <div className="mt-4 flex items-center justify-between border-t border-[var(--plpg-border-subtle)] pt-3 font-mono text-[11px] text-[var(--plpg-text-muted)] tabular-nums">
                       <span className="inline-flex items-center gap-1">
                         <Clock className="h-3.5 w-3.5" strokeWidth={1.5} />
                         {node.estimatedHours} hrs
                       </span>
-                      <span
-                        className={`inline-flex items-center gap-1 text-xs font-medium ${
-                          isOpenCode ? "text-[#fdfcfc]" : "font-sans text-[#18181B]"
-                        }`}
-                      >
+                      <span className="inline-flex items-center gap-1 font-sans text-xs font-medium text-[var(--plpg-text-secondary)] transition-colors duration-150 group-hover:text-[var(--plpg-text-primary)]">
                         {node.status === "available"
                           ? "Take checkpoint"
                           : "Inspect"}
@@ -187,7 +153,7 @@ export function ListView({
                 );
               })}
             </div>
-          </section>
+          </motion.section>
         ))}
       </div>
     </div>

@@ -1,6 +1,9 @@
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ArrowUpRight, CheckCircle2, GitBranch, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { CURATED_TEMPLATES, type PresetTopicDefinition } from "../data/presets.ts";
 import { TopicIcon } from "../icons/index.ts";
+import type { UiTheme } from "../scene/themePalette.ts";
 import type { LearningNode } from "../types/learningPath.ts";
 import {
   canInsertRemedialNode,
@@ -12,6 +15,7 @@ import { computeGraphLayout } from "../utils/layoutEngine.ts";
 export interface HeroDagStudioProps {
   activeTemplate: PresetTopicDefinition;
   isGenerating: boolean;
+  theme?: UiTheme;
   onSelectTemplate: (template: PresetTopicDefinition) => void;
   onLaunchTemplate: (template: PresetTopicDefinition) => Promise<unknown>;
 }
@@ -21,6 +25,7 @@ type StudioViewMode = "canvas3d" | "trace";
 
 const SVG_WIDTH = 840;
 const SVG_HEIGHT = 380;
+const EASE_CURVE = [0.22, 1, 0.36, 1] as const;
 
 const POSE_ANGLES: Record<CameraPoseMode, { yaw: number; pitch: number; label: string }> = {
   isometric: { yaw: -0.46, pitch: 0.36, label: "3/4" },
@@ -72,60 +77,112 @@ function projectPoint3D(
   };
 }
 
-function getNodeVisualSpec(node: LearningNode): {
+function getNodeVisualSpec(
+  node: LearningNode,
+  isLight: boolean,
+): {
   topFill: string;
   sideFill: string;
   ringStroke: string;
   badgeFill: string;
   badgeStroke: string;
+  badgeText: string;
   label: string;
 } {
   if (node.isRemedial) {
-    return {
-      topFill: "#201d1d",
-      sideFill: "#302c2c",
-      ringStroke: "#ff9f0a",
-      badgeFill: "#302c2c",
-      badgeStroke: "#ff9f0a",
-      label: "remedial",
-    };
+    return isLight
+      ? {
+          topFill: "#ffffff",
+          sideFill: "#e6e3dc",
+          ringStroke: "#b87b28",
+          badgeFill: "#fcfbf9",
+          badgeStroke: "#b87b28",
+          badgeText: "#8a5a18",
+          label: "remedial",
+        }
+      : {
+          topFill: "#1a1e28",
+          sideFill: "#11141c",
+          ringStroke: "#d49a45",
+          badgeFill: "#1a1e28",
+          badgeStroke: "#d49a45",
+          badgeText: "#eef0f6",
+          label: "remedial",
+        };
   }
   if (node.status === "completed") {
-    return {
-      topFill: "#30d158",
-      sideFill: "#1f8a3a",
-      ringStroke: "#30d158",
-      badgeFill: "#30d158",
-      badgeStroke: "#30d158",
-      label: "passed",
-    };
+    return isLight
+      ? {
+          topFill: "#3aa173",
+          sideFill: "#256e4e",
+          ringStroke: "#2e8b62",
+          badgeFill: "#2e8b62",
+          badgeStroke: "#2e8b62",
+          badgeText: "#ffffff",
+          label: "passed",
+        }
+      : {
+          topFill: "#4bb583",
+          sideFill: "#2d7a56",
+          ringStroke: "#4bb583",
+          badgeFill: "#3a986c",
+          badgeStroke: "#4bb583",
+          badgeText: "#0e1015",
+          label: "passed",
+        };
   }
   if (node.status === "available") {
-    return {
-      topFill: "#302c2c",
-      sideFill: "#171414",
-      ringStroke: "#007aff",
-      badgeFill: "#302c2c",
-      badgeStroke: "#007aff",
-      label: "available",
-    };
+    return isLight
+      ? {
+          topFill: "#1f232c",
+          sideFill: "#14171f",
+          ringStroke: "#3b6fd8",
+          badgeFill: "#1f232c",
+          badgeStroke: "#3b6fd8",
+          badgeText: "#ffffff",
+          label: "available",
+        }
+      : {
+          topFill: "#1e2433",
+          sideFill: "#11141c",
+          ringStroke: "#5b8def",
+          badgeFill: "#1a1e28",
+          badgeStroke: "#5b8def",
+          badgeText: "#eef0f6",
+          label: "available",
+        };
   }
-  return {
-    topFill: "#3f3a3a",
-    sideFill: "#2a2626",
-    ringStroke: "#646262",
-    badgeFill: "#201d1d",
-    badgeStroke: "#646262",
-    label: "locked",
-  };
+  return isLight
+    ? {
+        topFill: "#e3e0d8",
+        sideFill: "#cbc7bd",
+        ringStroke: "#a9a59c",
+        badgeFill: "#f6f5f2",
+        badgeStroke: "#b5b1a8",
+        badgeText: "#525763",
+        label: "locked",
+      }
+    : {
+        topFill: "#262b38",
+        sideFill: "#181c26",
+        ringStroke: "#464f63",
+        badgeFill: "#14171f",
+        badgeStroke: "#363e50",
+        badgeText: "#a0a6b5",
+        label: "locked",
+      };
 }
 
 export function HeroDagStudio({
   activeTemplate,
   isGenerating,
+  theme = "opencode",
   onSelectTemplate,
   onLaunchTemplate,
 }: HeroDagStudioProps) {
+  const shouldReduceMotion = useReducedMotion();
+  const isLight = theme === "studio";
+
   const [studioMode, setStudioMode] = useState<StudioViewMode>("canvas3d");
   const [poseMode, setPoseMode] = useState<CameraPoseMode>("isometric");
   const [angles, setAngles] = useState<{ yaw: number; pitch: number }>({
@@ -151,6 +208,7 @@ export function HeroDagStudio({
     yaw: number;
     pitch: number;
   } | null>(null);
+  const poseAnimRef = useRef<number | null>(null);
 
   // Sync simulation nodes when active template changes.
   useEffect(() => {
@@ -163,6 +221,14 @@ export function HeroDagStudio({
       nextNodes.find((n) => n.status === "available") ?? nextNodes[0];
     setSelectedNodeId(firstAvailable?.id ?? "");
   }, [activeTemplate]);
+
+  useEffect(() => {
+    return () => {
+      if (poseAnimRef.current !== null) {
+        cancelAnimationFrame(poseAnimRef.current);
+      }
+    };
+  }, []);
 
   const layout = useMemo(() => computeGraphLayout(simNodes), [simNodes]);
 
@@ -179,16 +245,48 @@ export function HeroDagStudio({
 
   const switchPose = (mode: CameraPoseMode) => {
     setPoseMode(mode);
-    setAngles({
-      yaw: POSE_ANGLES[mode].yaw,
-      pitch: POSE_ANGLES[mode].pitch,
-    });
+    const target = POSE_ANGLES[mode];
+    if (poseAnimRef.current !== null) {
+      cancelAnimationFrame(poseAnimRef.current);
+      poseAnimRef.current = null;
+    }
+
+    if (shouldReduceMotion || typeof requestAnimationFrame === "undefined") {
+      setAngles({ yaw: target.yaw, pitch: target.pitch });
+      return;
+    }
+
+    const startYaw = angles.yaw;
+    const startPitch = angles.pitch;
+    const startTime = performance.now();
+    const duration = 360;
+
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - startTime) / duration);
+      // Cubic-bezier approximation matching ease-out
+      const eased = 1 - Math.pow(1 - t, 3);
+      setAngles({
+        yaw: startYaw + (target.yaw - startYaw) * eased,
+        pitch: startPitch + (target.pitch - startPitch) * eased,
+      });
+      if (t < 1) {
+        poseAnimRef.current = requestAnimationFrame(tick);
+      } else {
+        poseAnimRef.current = null;
+      }
+    };
+
+    poseAnimRef.current = requestAnimationFrame(tick);
   };
 
   const handlePointerDown = (event: PointerEvent<SVGSVGElement>) => {
     const target = event.target as HTMLElement | null;
     if (target?.closest("[data-dag-node='true']")) {
       return;
+    }
+    if (poseAnimRef.current !== null) {
+      cancelAnimationFrame(poseAnimRef.current);
+      poseAnimRef.current = null;
     }
     dragOriginRef.current = {
       x: event.clientX,
@@ -371,15 +469,17 @@ export function HeroDagStudio({
   }, [activeTemplate]);
 
   const totalHours = simNodes.reduce((sum, n) => sum + n.estimatedHours, 0);
+  const surfaceHex = isLight ? "#fcfbf9" : "#14171f";
+  const rowActiveHex = isLight ? "#efede8" : "#1a1e28";
 
   return (
-    <div className="mt-12 rounded-[4px] border border-[#646262] bg-[#302c2c]">
+    <div className="mt-10 overflow-hidden rounded-[14px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-surface)] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
       {/* Window Header: Underline tabs + 3D/Trace toggle + Camera pose selector */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#646262] bg-[#201d1d] px-4 pt-2">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-surface)] px-5 pt-2.5">
         <div
           role="tablist"
           aria-label="Interactive DAG preview templates"
-          className="flex flex-wrap items-center gap-6"
+          className="flex flex-wrap items-center gap-5"
         >
           {tabTemplates.map((template) => {
             const selected = template.id === activeTemplate.id;
@@ -390,10 +490,10 @@ export function HeroDagStudio({
                 role="tab"
                 aria-selected={selected}
                 onClick={() => onSelectTemplate(template)}
-                className={`inline-flex items-center gap-2 pb-2.5 text-sm sm:text-base font-medium leading-none transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#007aff] ${
+                className={`relative inline-flex items-center gap-2 pb-3 font-mono text-xs sm:text-[13px] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--plpg-accent)] ${
                   selected
-                    ? "border-b-2 border-[#9a9898] text-[#fdfcfc]"
-                    : "border-b-2 border-transparent text-[#9a9898] hover:text-[#fdfcfc]"
+                    ? "text-[var(--plpg-text-primary)]"
+                    : "text-[var(--plpg-text-muted)] hover:text-[var(--plpg-text-secondary)]"
                 }`}
               >
                 <TopicIcon
@@ -401,376 +501,448 @@ export function HeroDagStudio({
                   title={template.label}
                   category={template.category}
                   size={14}
-                  surfaceHex="#201d1d"
+                  surfaceHex={surfaceHex}
                 />
                 <span>{template.filename}</span>
+                {selected && (
+                  <motion.span
+                    layoutId="hero-tab-underline"
+                    transition={
+                      shouldReduceMotion
+                        ? { duration: 0 }
+                        : { duration: 0.24, ease: EASE_CURVE }
+                    }
+                    className="absolute inset-x-0 bottom-0 h-[1.5px] bg-[var(--plpg-accent)]"
+                  />
+                )}
               </button>
             );
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 pb-2">
+        <div className="flex flex-wrap items-center gap-2.5 pb-2.5">
           <div
             role="group"
             aria-label="Preview view mode"
-            className="flex items-center rounded-[4px] border border-[#646262] bg-[#201d1d] p-0.5 text-xs"
+            className="flex items-center rounded-[8px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] p-0.5 text-xs"
           >
-            <button
-              type="button"
-              onClick={() => setStudioMode("canvas3d")}
-              className={`rounded-[2px] px-2.5 py-1 transition-colors duration-150 ${
-                studioMode === "canvas3d"
-                  ? "bg-[#302c2c] text-[#fdfcfc]"
-                  : "text-[#9a9898] hover:text-[#fdfcfc]"
-              }`}
-            >
-              3D preview
-            </button>
-            <button
-              type="button"
-              onClick={() => setStudioMode("trace")}
-              className={`rounded-[2px] px-2.5 py-1 transition-colors duration-150 ${
-                studioMode === "trace"
-                  ? "bg-[#302c2c] text-[#fdfcfc]"
-                  : "text-[#9a9898] hover:text-[#fdfcfc]"
-              }`}
-            >
-              Trace
-            </button>
+            {(
+              [
+                { id: "canvas3d", label: "3D preview" },
+                { id: "trace", label: "Trace" },
+              ] as const
+            ).map((mode) => {
+              const active = studioMode === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => setStudioMode(mode.id)}
+                  className={`relative rounded-[6px] px-2.5 py-1 font-medium transition-colors duration-150 ${
+                    active
+                      ? "text-[var(--plpg-text-primary)]"
+                      : "text-[var(--plpg-text-muted)] hover:text-[var(--plpg-text-secondary)]"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="hero-mode-pill"
+                      transition={
+                        shouldReduceMotion
+                          ? { duration: 0 }
+                          : { duration: 0.22, ease: EASE_CURVE }
+                      }
+                      className="absolute inset-0 rounded-[6px] bg-[var(--plpg-bg-elevated)] shadow-2xs"
+                    />
+                  )}
+                  <span className="relative z-10">{mode.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           {studioMode === "canvas3d" && (
             <div
               role="group"
               aria-label="3D preview camera pose"
-              className="hidden sm:flex items-center rounded-[4px] border border-[#646262] bg-[#201d1d] p-0.5 text-xs"
+              className="hidden sm:flex items-center rounded-[8px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] p-0.5 text-xs"
             >
-              {(Object.keys(POSE_ANGLES) as CameraPoseMode[]).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => switchPose(mode)}
-                  className={`rounded-[2px] px-2 py-1 transition-colors duration-150 ${
-                    poseMode === mode
-                      ? "bg-[#302c2c] text-[#fdfcfc]"
-                      : "text-[#9a9898] hover:text-[#fdfcfc]"
-                  }`}
-                >
-                  {POSE_ANGLES[mode].label}
-                </button>
-              ))}
+              {(Object.keys(POSE_ANGLES) as CameraPoseMode[]).map((mode) => {
+                const active = poseMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => switchPose(mode)}
+                    className={`relative rounded-[6px] px-2.5 py-1 font-medium transition-colors duration-150 ${
+                      active
+                        ? "text-[var(--plpg-text-primary)]"
+                        : "text-[var(--plpg-text-muted)] hover:text-[var(--plpg-text-secondary)]"
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="hero-pose-pill"
+                        transition={
+                          shouldReduceMotion
+                            ? { duration: 0 }
+                            : { duration: 0.22, ease: EASE_CURVE }
+                        }
+                        className="absolute inset-0 rounded-[6px] bg-[var(--plpg-bg-elevated)] shadow-2xs"
+                      />
+                    )}
+                    <span className="relative z-10">{POSE_ANGLES[mode].label}</span>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
       </div>
 
       {/* Viewport */}
-      {studioMode === "canvas3d" ? (
-        <div className="relative bg-[#201d1d]">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 text-xs text-[#9a9898] tabular-nums">
-            <span>
-              Drag canvas to orbit · Click any node to test checkpoints
-            </span>
-            <span>
-              {simNodes.length} nodes · {layout.maxLayer + 1} layers · {totalHours}h
-            </span>
-          </div>
-
-          <svg
-            viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
-            role="img"
-            aria-label={`Interactive 3D prerequisite graph preview for ${activeTemplate.topic}`}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            className={`block w-full select-none touch-none ${
-              isDragging ? "cursor-grabbing" : "cursor-grab"
-            }`}
-            style={{ height: "auto", maxHeight: "380px" }}
+      <AnimatePresence mode="wait">
+        {studioMode === "canvas3d" ? (
+          <motion.div
+            key="canvas3d"
+            initial={shouldReduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.18, ease: EASE_CURVE }}
+            className="relative bg-[var(--plpg-bg-canvas)]"
           >
-            {/* 3D Perspective ground grid */}
-            <g aria-hidden="true">
-              {gridLines.map((line) => (
-                <line
-                  key={line.id}
-                  x1={line.a.x}
-                  y1={line.a.y}
-                  x2={line.b.x}
-                  y2={line.b.y}
-                  stroke="rgba(253, 252, 252, 0.07)"
-                  strokeWidth={1}
-                />
-              ))}
-            </g>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-3.5 text-xs text-[var(--plpg-text-muted)] tabular-nums">
+              <span>Drag canvas to orbit · Click any node to test checkpoints</span>
+              <span className="font-mono">
+                {simNodes.length} nodes · {layout.maxLayer + 1} layers · {totalHours}h
+              </span>
+            </div>
 
-            {/* Prerequisite curved Bezier edges */}
-            <g aria-hidden="true">
-              {simNodes.flatMap((child) => {
-                const childEntry = projectedById.get(child.id);
-                if (!childEntry) return [];
-                return child.prerequisites.map((prereqId) => {
-                  const parentEntry = projectedById.get(prereqId);
-                  if (!parentEntry) return null;
+            <svg
+              viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
+              role="img"
+              aria-label={`Interactive 3D prerequisite graph preview for ${activeTemplate.topic}`}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              className={`block w-full select-none touch-none ${
+                isDragging ? "cursor-grabbing" : "cursor-grab"
+              }`}
+              style={{ height: "auto", maxHeight: "380px" }}
+            >
+              <defs>
+                <radialGradient id="hero-grid-fade" cx="50%" cy="62%" r="52%">
+                  <stop offset="0%" stopColor="white" stopOpacity="1" />
+                  <stop offset="70%" stopColor="white" stopOpacity="0.4" />
+                  <stop offset="100%" stopColor="white" stopOpacity="0" />
+                </radialGradient>
+                <mask id="hero-grid-mask">
+                  <rect width={SVG_WIDTH} height={SVG_HEIGHT} fill="url(#hero-grid-fade)" />
+                </mask>
+              </defs>
 
-                  const x1 = parentEntry.projected.x;
-                  const y1 = parentEntry.projected.y;
-                  const x2 = childEntry.projected.x;
-                  const y2 = childEntry.projected.y;
-                  const midX = (x1 + x2) / 2;
-                  const midY = (y1 + y2) / 2 - 14;
+              {/* 3D Perspective ground grid with radial edge fade */}
+              <g aria-hidden="true" mask="url(#hero-grid-mask)">
+                {gridLines.map((line) => (
+                  <line
+                    key={line.id}
+                    x1={line.a.x}
+                    y1={line.a.y}
+                    x2={line.b.x}
+                    y2={line.b.y}
+                    stroke={isLight ? "rgba(24, 26, 32, 0.08)" : "rgba(238, 240, 246, 0.07)"}
+                    strokeWidth={1}
+                  />
+                ))}
+              </g>
 
-                  let stroke = "rgba(253, 252, 252, 0.2)";
-                  if (child.isRemedial) {
-                    stroke = "#ff9f0a";
-                  } else if (
-                    parentEntry.node.status === "completed" &&
-                    child.status === "completed"
-                  ) {
-                    stroke = "#30d158";
-                  } else if (
-                    parentEntry.node.status === "completed" &&
-                    child.status === "available"
-                  ) {
-                    stroke = "#007aff";
-                  }
+              {/* Prerequisite curved Bezier edges */}
+              <g aria-hidden="true">
+                {simNodes.flatMap((child) => {
+                  const childEntry = projectedById.get(child.id);
+                  if (!childEntry) return [];
+                  return child.prerequisites.map((prereqId) => {
+                    const parentEntry = projectedById.get(prereqId);
+                    if (!parentEntry) return null;
 
-                  const highlighted =
-                    hoveredNodeId === child.id ||
-                    hoveredNodeId === prereqId ||
-                    selectedNodeId === child.id ||
-                    selectedNodeId === prereqId;
+                    const x1 = parentEntry.projected.x;
+                    const y1 = parentEntry.projected.y;
+                    const x2 = childEntry.projected.x;
+                    const y2 = childEntry.projected.y;
+                    const midX = (x1 + x2) / 2;
+                    const midY = (y1 + y2) / 2 - 14;
 
-                  return (
-                    <path
-                      key={`${prereqId}->${child.id}`}
-                      d={`M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${midX.toFixed(1)} ${midY.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`}
-                      fill="none"
-                      stroke={stroke}
-                      strokeWidth={highlighted ? 2 : 1.35}
-                      strokeDasharray={child.status === "locked" ? "4 4" : undefined}
-                      opacity={highlighted ? 0.95 : 0.72}
-                    />
-                  );
-                });
-              })}
-            </g>
-
-            {/* Painter-sorted 3D isometric puck nodes + leader pin badges */}
-            {projectedNodes.map(({ node, projected }) => {
-              const spec = getNodeVisualSpec(node);
-              const isSelected = node.id === selectedNode?.id;
-              const isHovered = node.id === hoveredNodeId;
-              const rx = Math.max(15, Math.min(22, projected.scale * 0.78));
-              const ry = rx * (0.42 + Math.sin(angles.pitch) * 0.34);
-              const puckHeight = Math.max(6, Math.min(11, 10 * (1 - angles.pitch * 0.55)));
-              const leaderHeight = 20;
-              const pinY = projected.y - leaderHeight;
-
-              return (
-                <g
-                  key={node.id}
-                  data-dag-node="true"
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`${node.id}: ${node.title} (${spec.label})`}
-                  onClick={() => setSelectedNodeId(node.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setSelectedNodeId(node.id);
+                    let stroke = isLight
+                      ? "rgba(24, 26, 32, 0.16)"
+                      : "rgba(238, 240, 246, 0.16)";
+                    if (child.isRemedial) {
+                      stroke = isLight ? "#b87b28" : "#d49a45";
+                    } else if (
+                      parentEntry.node.status === "completed" &&
+                      child.status === "completed"
+                    ) {
+                      stroke = isLight ? "#2e8b62" : "#4bb583";
+                    } else if (
+                      parentEntry.node.status === "completed" &&
+                      child.status === "available"
+                    ) {
+                      stroke = isLight ? "#3b6fd8" : "#5b8def";
                     }
-                  }}
-                  onMouseEnter={() => setHoveredNodeId(node.id)}
-                  onMouseLeave={() => setHoveredNodeId(null)}
-                  className="cursor-pointer focus:outline-none"
-                >
-                  {/* Selection / accent ring */}
-                  {(isSelected || isHovered || node.status === "available" || node.isRemedial) && (
+
+                    const highlighted =
+                      hoveredNodeId === child.id ||
+                      hoveredNodeId === prereqId ||
+                      selectedNodeId === child.id ||
+                      selectedNodeId === prereqId;
+
+                    return (
+                      <path
+                        key={`${prereqId}->${child.id}`}
+                        d={`M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${midX.toFixed(1)} ${midY.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`}
+                        fill="none"
+                        stroke={stroke}
+                        strokeWidth={highlighted ? 1.9 : 1.25}
+                        strokeDasharray={child.status === "locked" ? "4 4" : undefined}
+                        opacity={highlighted ? 0.95 : 0.7}
+                      />
+                    );
+                  });
+                })}
+              </g>
+
+              {/* Painter-sorted 3D isometric puck nodes + leader pin badges */}
+              {projectedNodes.map(({ node, projected }) => {
+                const spec = getNodeVisualSpec(node, isLight);
+                const isSelected = node.id === selectedNode?.id;
+                const isHovered = node.id === hoveredNodeId;
+                const rx = Math.max(15, Math.min(22, projected.scale * 0.78));
+                const ry = rx * (0.42 + Math.sin(angles.pitch) * 0.34);
+                const puckHeight = Math.max(6, Math.min(11, 10 * (1 - angles.pitch * 0.55)));
+                const leaderHeight = 20;
+                const pinY = projected.y - leaderHeight;
+                const selectionStroke = isLight ? "#181a20" : "#eef0f6";
+
+                return (
+                  <g
+                    key={node.id}
+                    data-dag-node="true"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${node.id}: ${node.title} (${spec.label})`}
+                    onClick={() => setSelectedNodeId(node.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedNodeId(node.id);
+                      }
+                    }}
+                    onMouseEnter={() => setHoveredNodeId(node.id)}
+                    onMouseLeave={() => setHoveredNodeId(null)}
+                    className="cursor-pointer focus:outline-none"
+                  >
+                    {/* Selection / accent ring */}
+                    {(isSelected ||
+                      isHovered ||
+                      node.status === "available" ||
+                      node.isRemedial) && (
+                      <ellipse
+                        cx={projected.x}
+                        cy={projected.y + 1}
+                        rx={rx + (isSelected ? 5 : 3.5)}
+                        ry={ry + (isSelected ? 3 : 2)}
+                        fill="none"
+                        stroke={isSelected ? selectionStroke : spec.ringStroke}
+                        strokeWidth={isSelected ? 1.6 : 1.25}
+                        opacity={isSelected ? 0.95 : 0.8}
+                      />
+                    )}
+
+                    {/* Cylinder extruded side wall */}
+                    <path
+                      d={`M ${(projected.x - rx).toFixed(1)} ${projected.y.toFixed(1)} L ${(projected.x - rx).toFixed(1)} ${(projected.y + puckHeight).toFixed(1)} A ${rx.toFixed(1)} ${ry.toFixed(1)} 0 0 0 ${(projected.x + rx).toFixed(1)} ${(projected.y + puckHeight).toFixed(1)} L ${(projected.x + rx).toFixed(1)} ${projected.y.toFixed(1)} Z`}
+                      fill={spec.sideFill}
+                      stroke={isLight ? "rgba(24,26,32,0.18)" : "rgba(238,240,246,0.12)"}
+                      strokeWidth={0.75}
+                    />
+
+                    {/* Top disc */}
                     <ellipse
                       cx={projected.x}
-                      cy={projected.y + 1}
-                      rx={rx + (isSelected ? 5 : 3.5)}
-                      ry={ry + (isSelected ? 3 : 2)}
-                      fill="none"
-                      stroke={isSelected ? "#fdfcfc" : spec.ringStroke}
-                      strokeWidth={isSelected ? 1.8 : 1.4}
+                      cy={projected.y}
+                      rx={rx}
+                      ry={ry}
+                      fill={spec.topFill}
+                      stroke={spec.ringStroke}
+                      strokeWidth={1}
                     />
-                  )}
 
-                  {/* Cylinder extruded side wall */}
-                  <path
-                    d={`M ${(projected.x - rx).toFixed(1)} ${projected.y.toFixed(1)} L ${(projected.x - rx).toFixed(1)} ${(projected.y + puckHeight).toFixed(1)} A ${rx.toFixed(1)} ${ry.toFixed(1)} 0 0 0 ${(projected.x + rx).toFixed(1)} ${(projected.y + puckHeight).toFixed(1)} L ${(projected.x + rx).toFixed(1)} ${projected.y.toFixed(1)} Z`}
-                    fill={spec.sideFill}
-                    stroke="#646262"
-                    strokeWidth={0.8}
-                  />
+                    {/* 1px Leader line */}
+                    <line
+                      x1={projected.x}
+                      y1={projected.y - ry * 0.35}
+                      x2={projected.x}
+                      y2={pinY}
+                      stroke={isSelected ? selectionStroke : spec.ringStroke}
+                      strokeWidth={1}
+                      opacity={node.status === "locked" ? 0.45 : 0.85}
+                    />
 
-                  {/* Top disc */}
-                  <ellipse
-                    cx={projected.x}
-                    cy={projected.y}
-                    rx={rx}
-                    ry={ry}
-                    fill={spec.topFill}
-                    stroke={spec.ringStroke}
-                    strokeWidth={1.1}
-                  />
-
-                  {/* Leader line */}
-                  <line
-                    x1={projected.x}
-                    y1={projected.y - ry * 0.35}
-                    x2={projected.x}
-                    y2={pinY}
-                    stroke={isSelected ? "#fdfcfc" : spec.ringStroke}
-                    strokeWidth={1}
-                    opacity={node.status === "locked" ? 0.55 : 0.9}
-                  />
-
-                  {/* Pin tag */}
-                  <rect
-                    x={projected.x - 27}
-                    y={pinY - 17}
-                    width={54}
-                    height={17}
-                    rx={4}
-                    fill={spec.badgeFill}
-                    stroke={isSelected ? "#fdfcfc" : spec.badgeStroke}
-                    strokeWidth={1}
-                  />
-                  <text
-                    x={projected.x}
-                    y={pinY - 5.5}
-                    textAnchor="middle"
-                    fill={
-                      node.status === "completed" && !node.isRemedial
-                        ? "#201d1d"
-                        : "#fdfcfc"
-                    }
-                    fontSize={9.5}
-                    fontWeight={node.status === "available" || isSelected ? 700 : 500}
-                    style={{ fontFamily: "inherit" }}
-                  >
-                    {node.id}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-        </div>
-      ) : (
-        /* Terminal DAG Trace View */
-        <div className="bg-[#201d1d] p-4 sm:p-6">
-          <div className="text-sm leading-[2] text-[#9a9898]">
-            <span className="text-[#fdfcfc]">$</span> plpg inspect --topic{" "}
-            <span className="text-[#fdfcfc]">"{activeTemplate.topic}"</span>{" "}
-            --weekly-hours {activeTemplate.weeklyHours}
-          </div>
-
-          <div className="mt-4 divide-y divide-[rgba(253,252,252,0.12)] rounded-[4px] border border-[#646262] bg-[#302c2c]">
-            {simNodes.map((node) => {
-              const spec = getNodeVisualSpec(node);
-              const layer = layout.positions[node.id]?.layer ?? 0;
-              const isSelected = node.id === selectedNode?.id;
-              return (
-                <button
-                  key={node.id}
-                  type="button"
-                  onClick={() => setSelectedNodeId(node.id)}
-                  className={`flex w-full flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-left text-sm leading-[1.5] transition-colors duration-150 ${
-                    isSelected ? "bg-[#201d1d]" : "hover:bg-[#201d1d]/60"
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="w-8 shrink-0 text-[#9a9898] tabular-nums">
-                      L{layer}
-                    </span>
-                    <span className="w-24 shrink-0 text-[#9a9898] tabular-nums">
+                    {/* Pin tag */}
+                    <rect
+                      x={projected.x - 27}
+                      y={pinY - 17}
+                      width={54}
+                      height={17}
+                      rx={5}
+                      fill={spec.badgeFill}
+                      stroke={isSelected ? selectionStroke : spec.badgeStroke}
+                      strokeWidth={1}
+                    />
+                    <text
+                      x={projected.x}
+                      y={pinY - 5.5}
+                      textAnchor="middle"
+                      fill={spec.badgeText}
+                      fontSize={9.5}
+                      fontWeight={node.status === "available" || isSelected ? 600 : 500}
+                      style={{ fontFamily: "var(--plpg-font-mono)" }}
+                    >
                       {node.id}
-                    </span>
-                    <TopicIcon
-                      slug={node.iconKey}
-                      title={node.title}
-                      category={node.category}
-                      size={16}
-                      surfaceHex={isSelected ? "#201d1d" : "#302c2c"}
-                    />
-                    <span className="truncate font-medium text-[#fdfcfc]">
-                      {node.title}
-                    </span>
-                  </div>
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          </motion.div>
+        ) : (
+          /* Terminal DAG Trace View */
+          <motion.div
+            key="trace"
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.2, ease: EASE_CURVE }}
+            className="bg-[var(--plpg-bg-canvas)] p-5 sm:p-6"
+          >
+            <div className="font-mono text-xs leading-[2] text-[var(--plpg-text-muted)]">
+              <span className="text-[var(--plpg-accent)]">$</span> plpg inspect --topic{" "}
+              <span className="text-[var(--plpg-text-primary)]">
+                &quot;{activeTemplate.topic}&quot;
+              </span>{" "}
+              --weekly-hours {activeTemplate.weeklyHours}
+            </div>
 
-                  <div className="flex items-center gap-4 shrink-0 tabular-nums">
-                    <span className="hidden md:inline text-[#9a9898]">
-                      {node.prerequisites.length > 0
-                        ? `<- ${node.prerequisites.join(", ")}`
-                        : "root"}
-                    </span>
-                    <span className="w-12 text-right text-[#9a9898]">
-                      {node.estimatedHours}h
-                    </span>
-                    <span className="inline-flex w-20 items-center gap-1.5 text-sm text-[#fdfcfc]">
-                      <span
-                        aria-hidden="true"
-                        className="h-2 w-2 shrink-0 rounded-[2px]"
-                        style={{ backgroundColor: spec.ringStroke }}
+            <div className="mt-4 divide-y divide-[var(--plpg-border-subtle)] overflow-hidden rounded-[10px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-surface)]">
+              {simNodes.map((node) => {
+                const spec = getNodeVisualSpec(node, isLight);
+                const layer = layout.positions[node.id]?.layer ?? 0;
+                const isSelected = node.id === selectedNode?.id;
+                return (
+                  <button
+                    key={node.id}
+                    type="button"
+                    onClick={() => setSelectedNodeId(node.id)}
+                    className={`flex w-full flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-left text-sm leading-[1.5] transition-colors duration-150 ${
+                      isSelected
+                        ? "bg-[var(--plpg-bg-elevated)]"
+                        : "hover:bg-[var(--plpg-bg-elevated)]/60"
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="w-7 shrink-0 font-mono text-xs text-[var(--plpg-text-muted)] tabular-nums">
+                        L{layer}
+                      </span>
+                      <span className="w-20 shrink-0 font-mono text-xs text-[var(--plpg-text-secondary)] tabular-nums">
+                        {node.id}
+                      </span>
+                      <TopicIcon
+                        slug={node.iconKey}
+                        title={node.title}
+                        category={node.category}
+                        size={15}
+                        surfaceHex={isSelected ? rowActiveHex : surfaceHex}
                       />
-                      <span>{spec.label}</span>
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
+                      <span className="truncate font-medium text-[var(--plpg-text-primary)]">
+                        {node.title}
+                      </span>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-4 tabular-nums">
+                      <span className="hidden md:inline font-mono text-xs text-[var(--plpg-text-muted)]">
+                        {node.prerequisites.length > 0
+                          ? `<- ${node.prerequisites.join(", ")}`
+                          : "root"}
+                      </span>
+                      <span className="w-10 text-right font-mono text-xs text-[var(--plpg-text-secondary)]">
+                        {node.estimatedHours}h
+                      </span>
+                      <span className="inline-flex w-20 items-center gap-1.5 text-xs text-[var(--plpg-text-secondary)]">
+                        <span
+                          aria-hidden="true"
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: spec.ringStroke }}
+                        />
+                        <span>{spec.label}</span>
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Selected Node Interactive Simulation Strip */}
       {selectedNode && (
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#646262] bg-[#302c2c] px-4 py-3 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-surface)] px-5 py-3.5 text-sm">
           <div className="flex min-w-0 items-center gap-3">
             <TopicIcon
               slug={selectedNode.iconKey}
               title={selectedNode.title}
               category={selectedNode.category}
               size={18}
-              surfaceHex="#302c2c"
+              surfaceHex={surfaceHex}
             />
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-[#fdfcfc]">
-                <span className="font-bold">{selectedNode.id}</span>
+              <div className="flex flex-wrap items-center gap-2 text-[var(--plpg-text-primary)]">
+                <span className="font-mono text-xs font-medium text-[var(--plpg-accent)]">
+                  {selectedNode.id}
+                </span>
                 <span className="truncate font-medium">{selectedNode.title}</span>
-                <span className="text-xs text-[#9a9898] tabular-nums">
+                <span className="font-mono text-xs text-[var(--plpg-text-muted)] tabular-nums">
                   {selectedNode.estimatedHours}h ·{" "}
                   {selectedNode.prerequisites.length > 0
                     ? `requires ${selectedNode.prerequisites.join(", ")}`
                     : "entry node"}
                 </span>
               </div>
-              <p className="truncate text-xs text-[#9a9898]">
+              <p className="truncate text-xs text-[var(--plpg-text-secondary)]">
                 {selectedNode.description}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             {selectedNode.status === "available" && (
               <>
                 <button
                   type="button"
                   onClick={handleSimulatePass}
-                  className="rounded-[4px] border border-[#30d158] bg-[#201d1d] px-3 py-1 text-xs font-medium text-[#fdfcfc] transition-colors duration-150 hover:bg-[#30d158] hover:text-[#201d1d]"
+                  className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--plpg-success)]/35 bg-[var(--plpg-success)]/10 px-3 py-1.5 text-xs font-medium text-[var(--plpg-success)] transition-[background-color,border-color,transform] duration-150 hover:bg-[var(--plpg-success)]/20 active:scale-[0.98]"
                 >
-                  Pass quiz
+                  <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <span>Pass quiz</span>
                 </button>
                 {canInsertRemedialNode(simNodes, selectedNode.id) && (
                   <button
                     type="button"
                     onClick={handleSimulateRemedial}
-                    className="rounded-[4px] border border-[#ff9f0a] bg-[#201d1d] px-3 py-1 text-xs font-medium text-[#fdfcfc] transition-colors duration-150 hover:bg-[#ff9f0a] hover:text-[#201d1d]"
+                    className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--plpg-warning)]/35 bg-[var(--plpg-warning)]/10 px-3 py-1.5 text-xs font-medium text-[var(--plpg-warning)] transition-[background-color,border-color,transform] duration-150 hover:bg-[var(--plpg-warning)]/20 active:scale-[0.98]"
                   >
-                    Miss quiz (remedial)
+                    <GitBranch className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    <span>Miss quiz (remedial)</span>
                   </button>
                 )}
               </>
@@ -780,9 +952,10 @@ export function HeroDagStudio({
               <button
                 type="button"
                 onClick={handleResetSimulation}
-                className="text-xs text-[#9a9898] underline underline-offset-4 hover:text-[#fdfcfc]"
+                className="inline-flex items-center gap-1 rounded-[8px] px-2.5 py-1.5 text-xs text-[var(--plpg-text-muted)] transition-colors duration-150 hover:text-[var(--plpg-text-primary)]"
               >
-                Reset
+                <RotateCcw className="h-3 w-3" strokeWidth={1.5} />
+                <span>Reset</span>
               </button>
             )}
 
@@ -790,9 +963,10 @@ export function HeroDagStudio({
               type="button"
               disabled={isGenerating}
               onClick={() => onLaunchTemplate(activeTemplate)}
-              className="text-xs sm:text-sm font-medium text-[#fdfcfc] underline underline-offset-4 transition-colors duration-150 hover:text-[#007aff] disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--plpg-text-primary)] transition-[background-color,border-color,transform] duration-150 hover:border-[var(--plpg-border-strong)] hover:bg-[var(--plpg-bg-hover)] active:scale-[0.98] disabled:opacity-50"
             >
-              Open {activeTemplate.filename} in 3D canvas
+              <span>Open {activeTemplate.filename}</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-[var(--plpg-text-muted)]" strokeWidth={1.5} />
             </button>
           </div>
         </div>
