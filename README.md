@@ -8,10 +8,31 @@ Built as a full-stack TypeScript monorepo (`@plpg/shared`, `@plpg/server`, `@plp
 
 ## Documentation Index
 
+- **[Buildathon 2026 Submission PDF](./docs/Personalized_Learning_Path_Generator_Documentation.pdf)** — Complete 12-section jury documentation PDF (Overview, Problem, Solution, Architecture, Stack, Methodology, AI/ML Details, Datasets, API Integrations, Screenshots, Challenges, Future Enhancements).
 - **[System Architecture](./docs/ARCHITECTURE.md)** — Monorepo layout, 3D layered DAG geometry, 3-level camera rig, pin LOD stagger math, icon registry, and Zustand persistence.
 - **[API Reference](./docs/API_REFERENCE.md)** — Detailed contracts, validation limits, rate limits, error formats, and `curl` examples for all backend endpoints.
 - **[Security & Privacy](./docs/SECURITY_AND_PRIVACY.md)** — Prompt-injection trust boundaries, URL/file validation rules, Helmet/CORS policies, in-memory upload scrubbing, and `localStorage` data boundaries.
 - **[Hackathon Demo Guide](./docs/HACKATHON_DEMO.md)** — Timed 3–5 minute live demo runbook, key talking points, and offline fallback verification.
+
+---
+
+## Screenshots
+
+| Landing Hero & 3D Preview | Interactive Template Catalog |
+| :---: | :---: |
+| ![Landing Hero & HeroDagStudio](./docs/screenshots/01-landing-hero.png) | ![Interactive Templates Catalog](./docs/screenshots/02-landing-templates-catalog.png) |
+
+| Custom Path Builder | 3D Workspace (OpenCode Overview) |
+| :---: | :---: |
+| ![Custom Path Builder](./docs/screenshots/03-custom-path-builder.png) | ![3D Workspace Overview](./docs/screenshots/04-workspace-3d-overview-opencode.png) |
+
+| Module Drawer & Checkpoint Quiz | Adaptive Remedial Recalibration |
+| :---: | :---: |
+| ![Module Inspection & Quiz Drawer](./docs/screenshots/05-workspace-module-drawer.png) | ![Adaptive Remedial Node Insertion](./docs/screenshots/06-workspace-remedial-recalibration.png) |
+
+| Studio Light Theme (Layer Framing) |
+| :---: |
+| ![Studio Light Theme Workspace](./docs/screenshots/07-workspace-studio-light.png) |
 
 ---
 
