@@ -78,7 +78,7 @@ Built and unit-tested (`9` tests in `researchService.test.ts`), this module exec
 | **`layer`** | `computeLayerPose()` frames all nodes in `activeLayerIndex` plus their direct prerequisite parents and dependent children (`20°` azimuth / `13°` elevation). | Smooth `1100ms` cubic-eased transition (`easeInOutCubic`); flights between `overview` and `layer` add a sinusoidal `+1.5` unit vertical arc (`computeFlightArcY`). Wheel dolly enabled. |
 | **`module`** | `computeModulePose()` positions camera `10` units from the selected node at `22°` azimuth / `25°` elevation. | `PerspectiveCamera.setViewOffset` shifts horizontally via `computeDrawerViewOffsetX` (`min(220, canvasWidth * 0.28)` for `>= 768px` viewports) so the selected node remains centered alongside the `440px` `NodeDrawer`. |
 
-During flights, `computeFlightFogRange` smoothly brings scene fog nearer (`30..68` → `18..44` → `30..68`) while `GraphCanvas` triggers a `200ms` vignette pulse (or calm crossfade when `prefers-reduced-motion: reduce` is enabled).
+During flights, `computeFlightFogRange` smoothly brings scene fog nearer (`30..68` → `18..44` → `30..68`) while `GraphCanvas` triggers a `240ms` vignette pulse (or calm crossfade when `prefers-reduced-motion: reduce` is enabled).
 
 ### 3.3 Pin Markers & Anti-Overlap Layout (`pinLayout.ts` + `NodeMesh.tsx`)
 
@@ -91,9 +91,14 @@ During flights, `computeFlightFogRange` smoothly brings scene fog nearer (`30..6
 - `CURATED_ICON_SLUGS` exports `194` approved `simple-icons` identifiers across `8` categories (`language`, `framework`, `data`, `ml`, `design`, `devops`, `security`, `concept`).
 - `TopicIcon` builds pure inline `<svg><path d="..." /></svg>` nodes (zero runtime CDN requests, zero `dangerouslySetInnerHTML`).
 - Automatic fallback chain: `ICON_REGISTRY[slug]` → alias/keyword match (`resolveIconSlugFromText`) → `lucide-react` category icon (`Code2`, `Database`, `Brain`, `Palette`, `Server`, `Shield`, `BookOpen`) → deterministic FNV-hashed pastel/dark monogram badge.
-- `resolveIconColor()` checks WCAG contrast ratio (`>= 3.0:1`) against `surfaceHex` (`#201d1d`, `#302c2c`, `#1C1C1F`, `#FFFFFF`) and automatically switches dark or overly bright brand colors to high-contrast monochrome/light ink.
+- `resolveIconColor()` checks WCAG contrast ratio (`>= 3.0:1`) against `surfaceHex` (`#0e1015`, `#14171f`, `#1a1e28`, `#fcfbf9`, `#ffffff`) and automatically switches dark or overly bright brand colors to high-contrast monochrome/light ink.
 
-### 3.5 State Persistence & DAG Rules (`pathStore.ts` + `dagState.ts`)
+### 3.5 Design System, Motion & Smooth Scrolling (`client/src/index.css` & `ui/`)
+
+- **CSS Token Architecture:** Unified `--plpg-*` variables define the **Dark (Ink Slate)** (`opencode`: `#0e1015` canvas, `#14171f` surface, `#1a1e28` elevated, `#5b8def` accent, `#4bb583` success, `#d49a45` warning) and **Light (Warm Paper)** (`studio`: `#f6f5f2` canvas, `#fcfbf9` surface, `#ffffff` elevated, `#3b6fd8` accent, `#2e8b62` success, `#b87b28` warning) ramps with `8%` hairline borders.
+- **Typography & Scroll Choreography:** `Inter` (`400`–`600`) handles UI prose and headings while `JetBrains Mono` renders tabular node IDs, layer tags (`L0–Ln`), and CLI trace output. `html` sets `scroll-behavior: smooth` and `scroll-padding-top: 84px` (disabled automatically under `prefers-reduced-motion: reduce`), paired with a `useScroll` + `useSpring` header progress line, `whileInView` section reveals, `layoutId` segmented pill transitions, and `cubic-bezier(0.22, 1, 0.36, 1)` ease-out timing across `NodeDrawer`, `ListView`, and `OnboardingForm`.
+
+### 3.6 State Persistence & DAG Rules (`pathStore.ts` + `dagState.ts`)
 
 - **Completion rule:** Nodes unlock automatically via `recomputeNodeStatuses()` only when **all** prerequisites have `status === "completed"`.
 - **Quiz grading:** `1–2` questions require `100%`; `3+` questions require `Math.ceil(total * 0.66)` (e.g., `2/3`, `3/4`, `4/5`).

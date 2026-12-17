@@ -38,7 +38,7 @@ A repeatable runbook for presenting **Personalized Learning Path Generator (`plp
   - Note the **Overview** camera framing, compact numbered pin badges, and clean curved prerequisite connectors.
   - Switch the HUD layer selector (`L0` → `L1` → `L2`) to show **LAYER** camera flights with mid-flight depth fog pulse and title chips appearing solely on the active layer.
   - Click a node to fly smoothly to **MODULE** view—highlighting how `PerspectiveCamera.setViewOffset` shifts the 3D target horizontally so the node stays centered next to the `440px` `NodeDrawer`, and show the node's inline **Key papers** (if advanced/research) and curated resources.
-  - Toggle **OpenCode ↔ Studio** theme in the top bar and briefly toggle **3D Graph ↔ List View** to show keyboard-first accessibility and automatic WebGL fallback parity.
+  - Toggle **Dark ↔ Light** theme in the top bar and briefly toggle **3D Graph ↔ List View** to show keyboard-first accessibility and automatic WebGL fallback parity.
 
 ### Act 4 — Adaptive Quiz-Triggered Recalibration (`2:30 – 3:45`)
 - **Show passing & unlocking:** Select an available module's checkpoint quiz in `NodeDrawer`, answer correctly, and submit → node turns emerald (`Completed`) and downstream dependent modules immediately unlock (`Available`).

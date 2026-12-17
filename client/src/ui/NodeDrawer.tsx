@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock,
   ExternalLink,
+
   GitBranch,
   Layers,
   Lock,
@@ -279,11 +280,10 @@ export function NodeDrawer({
                         key={prereqId}
                         type="button"
                         onClick={() => onSelectNode(prereqId)}
-                        className={`inline-flex items-center gap-1.5 rounded-[8px] border px-2.5 py-1.5 text-xs transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--plpg-accent)] ${
-                          isDone
-                            ? "border-[var(--plpg-success)]/35 bg-[var(--plpg-success)]/10 text-[var(--plpg-success)] hover:bg-[var(--plpg-success)]/15"
-                            : "border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] text-[var(--plpg-text-primary)] hover:border-[var(--plpg-border-strong)] hover:bg-[var(--plpg-bg-elevated)]"
-                        }`}
+                        className={`inline-flex items-center gap-1.5 rounded-[8px] border px-2.5 py-1.5 text-xs transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--plpg-accent)] ${isDone
+                          ? "border-[var(--plpg-success)]/35 bg-[var(--plpg-success)]/10 text-[var(--plpg-success)] hover:bg-[var(--plpg-success)]/15"
+                          : "border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] text-[var(--plpg-text-primary)] hover:border-[var(--plpg-border-strong)] hover:bg-[var(--plpg-bg-elevated)]"
+                          }`}
                       >
                         <span className="font-mono text-[11px]">{prereqId}</span>
                         {prereq && (
@@ -462,11 +462,10 @@ export function NodeDrawer({
                           return (
                             <label
                               key={optIdx}
-                              className={`flex min-h-[40px] cursor-pointer items-start gap-2.5 rounded-[8px] border px-3 py-2 text-xs transition-[background-color,border-color,color] duration-150 ${
-                                selected
-                                  ? "border-[var(--plpg-accent)]/60 bg-[var(--plpg-accent-soft)] text-[var(--plpg-text-primary)]"
-                                  : "border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] text-[var(--plpg-text-secondary)] hover:border-[var(--plpg-border-strong)] hover:text-[var(--plpg-text-primary)]"
-                              }`}
+                              className={`flex min-h-[40px] cursor-pointer items-start gap-2.5 rounded-[8px] border px-3 py-2 text-xs transition-[background-color,border-color,color] duration-150 ${selected
+                                ? "border-[var(--plpg-accent)]/60 bg-[var(--plpg-accent-soft)] text-[var(--plpg-text-primary)]"
+                                : "border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] text-[var(--plpg-text-secondary)] hover:border-[var(--plpg-border-strong)] hover:text-[var(--plpg-text-primary)]"
+                                }`}
                             >
                               <input
                                 type="radio"

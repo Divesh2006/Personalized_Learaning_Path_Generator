@@ -1,6 +1,6 @@
 # Personalized Learning Path Generator (`plpg/`)
 
-Turn any technical topic, skill level, target goal, and weekly time budget into an **interactive, prerequisite-ordered 3D Directed Acyclic Graph (DAG)** with checkpoint quizzes, adaptive AI remedial branching, and dual **OpenCode Dark / Studio Light** themes.
+Turn any technical topic, skill level, target goal, and weekly time budget into an **interactive, prerequisite-ordered 3D Directed Acyclic Graph (DAG)** with checkpoint quizzes, adaptive AI remedial branching, and dual **Dark (Ink Slate) / Light (Warm Paper)** themes.
 
 Built as a full-stack TypeScript monorepo (`@plpg/shared`, `@plpg/server`, `@plpg/client`) engineered for live hackathon demos—pairing live Gemini synthesis with deterministic graph validation and zero-downtime offline fallbacks.
 
@@ -22,7 +22,7 @@ Built as a full-stack TypeScript monorepo (`@plpg/shared`, `@plpg/server`, `@plp
 | :---: | :---: |
 | ![Landing Hero & HeroDagStudio](./docs/screenshots/01-landing-hero.png) | ![Interactive Templates Catalog](./docs/screenshots/02-landing-templates-catalog.png) |
 
-| Custom Path Builder | 3D Workspace (OpenCode Overview) |
+| Custom Path Builder | 3D Workspace (Dark Ink Slate Overview) |
 | :---: | :---: |
 | ![Custom Path Builder](./docs/screenshots/03-custom-path-builder.png) | ![3D Workspace Overview](./docs/screenshots/04-workspace-3d-overview-opencode.png) |
 
@@ -30,9 +30,9 @@ Built as a full-stack TypeScript monorepo (`@plpg/shared`, `@plpg/server`, `@plp
 | :---: | :---: |
 | ![Module Inspection & Quiz Drawer](./docs/screenshots/05-workspace-module-drawer.png) | ![Adaptive Remedial Node Insertion](./docs/screenshots/06-workspace-remedial-recalibration.png) |
 
-| Studio Light Theme (Layer Framing) |
+| Warm Paper Light Theme (Layer Framing) |
 | :---: |
-| ![Studio Light Theme Workspace](./docs/screenshots/07-workspace-studio-light.png) |
+| ![Warm Paper Light Theme Workspace](./docs/screenshots/07-workspace-studio-light.png) |
 
 ---
 
@@ -52,10 +52,10 @@ Traditional tutorials and video playlists force every learner down a flat, linea
 
 | Capability | Details |
 | :--- | :--- |
-| **Interactive Hero & Template Catalog** | Landing view (`LandingPage`) with a 3D-projected hero preview (`HeroDagStudio` supporting `3/4`, `Top`, and `Side` camera poses plus `3D preview`/`Trace` toggle), `6` curated domain templates (`Full-Stack Web Dev`, `Machine Learning`, `UI/UX Engineering`, `Distributed Systems`, `Cloud & Kubernetes`, `Transformers & LLMs`), SVG mini-DAG silhouettes, and accessible `CustomPathForm` validation. |
+| **Interactive Hero & Template Catalog** | Landing view (`LandingPage`) with a 3D-projected hero preview (`HeroDagStudio` supporting smooth `requestAnimationFrame` transitions between `3/4`, `Top`, and `Side` camera poses plus `3D preview`/`Trace` toggle), `6` curated domain templates (`Full-Stack Web Dev`, `Machine Learning`, `UI/UX Engineering`, `Distributed Systems`, `Cloud & Kubernetes`, `Transformers & LLMs`), SVG mini-DAG silhouettes, smooth scrolling with a hairline scroll-progress bar, `Inter` + `JetBrains Mono` typography, and accessible `CustomPathForm` validation. |
 | **Strict DAG Validation** | Every generated or recalibrated graph passes shared Zod schemas, `http://`/`https://` URL checks, quiz option bounds checks, unique-ID verification, self-reference blocking, and **Kahn's topological sort** (`detectGraphCycle`). |
-| **3-Level Camera Tour & Pin LOD** | Guided transitions between `overview`, `layer`, and `module` views (`1100ms` cubic-eased flights, mid-flight arc on overview ↔ layer, dynamic depth fog pulse, `200ms` vignette pulse with `prefers-reduced-motion` crossfade, and `440px` drawer compensation). Floating pin markers scale from compact `badge` (`overview`) → `chip` (`layer`) → `card` (`module`) with bounding-box overlap detection and automatic vertical staggering. |
-| **Dual Visual Themes & WebGL Fallback** | Switch live between **OpenCode** (`#201d1d` technical dark UI, default) and **Studio** (`#F4F4F5` high-key light UI). If WebGL fails to initialize, `CanvasErrorBoundary` renders the interactive topological `ListView` automatically. |
+| **3-Level Camera Tour & Pin LOD** | Guided transitions between `overview`, `layer`, and `module` views (`1100ms` cubic-eased flights, mid-flight arc on overview ↔ layer, dynamic depth fog pulse, `240ms` vignette pulse with `prefers-reduced-motion` crossfade, and `440px` drawer compensation). Floating pin markers scale from compact `badge` (`overview`) → `chip` (`layer`) → `card` (`module`) with bounding-box overlap detection and automatic vertical staggering. |
+| **Dual Subtle Themes & WebGL Fallback** | Switch live between **Dark** (Ink Slate: `#0e1015` canvas / `#14171f` surface, default) and **Light** (Warm Paper: `#f6f5f2` canvas / `#fcfbf9` surface) with `8%` hairline borders, muted semantic accents (`#5b8def`/`#3b6fd8` cobalt, `#4bb583`/`#2e8b62` sage, `#d49a45`/`#b87b28` ochre), and Framer Motion `layoutId` / ease-out (`cubic-bezier(0.22, 1, 0.36, 1)`) transitions. If WebGL fails to initialize, `CanvasErrorBoundary` renders the interactive topological `ListView` automatically. |
 | **194 Curated Inline Vector Logos** | Single shared allowlist (`shared/src/iconSlugs.ts`) of `194` `simple-icons` slugs across `8` categories (`language`, `framework`, `data`, `ml`, `design`, `devops`, `security`, `concept`). Rendered strictly as tree-shaken inline `<svg>` paths with WCAG `3.0:1` surface contrast adaptation, keyword/alias resolution, `lucide-react` category fallback, and hashed monogram badges—zero runtime CDN fetches. |
 | **Optional Key Papers Enrichment** | For `advanced` paths or research-oriented `intermediate` topics (e.g., Machine Learning, Transformers, Distributed Systems, Cryptography, Compilers), `papersService` enriches up to `3` top-layer non-remedial modules with up to `3` HTTPS papers from the **Semantic Scholar Graph API** (with automatic **OpenAlex** fallback), `4s` timeout, `24h` in-memory cache, and silent skip on errors. Never attaches papers to `beginner` paths. |
 | **Zero-Backend Storage & Persistence** | Saved paths, active selection, and quiz answers persist exclusively in browser `localStorage` (`plpg-learning-path-store-v1` via Zustand `partialize`), plus theme preference (`plpg-ui-theme-v1`). Transient loading/error states are never persisted. |
@@ -232,7 +232,7 @@ See **[docs/API_REFERENCE.md](./docs/API_REFERENCE.md)** for full request/respon
 └── client/
     ├── vite.config.ts                 # Shared workspace aliases, vendor chunking, /api -> 127.0.0.1:3001 proxy
     └── src/
-        ├── App.tsx                    # Workspace shell, OpenCode/Studio theme switcher, WebGL fallback boundary
+        ├── App.tsx                    # Workspace shell, Dark/Light theme switcher, WebGL fallback boundary
         ├── api/client.ts              # Fetch wrappers with 350ms transient retry & Zod validation
         ├── data/presets.ts            # 6 curated landing templates & topological preview DAGs
         ├── icons/                     # Tree-shaken Simple Icons SVG registry, WCAG contrast & monograms
