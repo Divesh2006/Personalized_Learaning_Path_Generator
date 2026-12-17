@@ -43,6 +43,30 @@ describe("shared schemas", () => {
         weeklyHours: 61,
       })
     ).toThrow();
+
+    const withSyllabus = GenerateRequestSchema.parse({
+      topic: "CS 240: Distributed Systems",
+      level: "advanced",
+      goal: "Master consensus and replication.",
+      weeklyHours: 10,
+      syllabusContext: {
+        courseTitle: "CS 240: Distributed Systems",
+        level: "advanced",
+        units: [
+          {
+            order: 1,
+            title: "Logical Clocks",
+            topics: ["Lamport Timestamps", "Vector Clocks"],
+            estimatedWeeks: 2,
+          },
+        ],
+        exams: [{ title: "Midterm Exam", weekOrDate: "Week 6" }],
+        confidence: "high",
+        warnings: [],
+      },
+    });
+    expect(withSyllabus.syllabusContext?.units).toHaveLength(1);
+    expect(withSyllabus.syllabusContext?.exams?.[0].title).toBe("Midterm Exam");
   });
 
   it("validates LearningPathSchema and RecalibrateRequestSchema", () => {

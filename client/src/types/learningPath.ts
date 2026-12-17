@@ -8,6 +8,7 @@ export type {
   NodeStatus,
   NodeSummary,
   Paper,
+  ParsedSyllabus,
   Quiz,
   QuizQuestion,
   RecalibrateRequest,
@@ -15,6 +16,9 @@ export type {
   ResourceLink,
   ResourceType,
   SkillLevel,
+  SyllabusConfidence,
+  SyllabusExam,
+  SyllabusUnit,
   UpdatedPrerequisites,
 } from "@plpg/shared";
 

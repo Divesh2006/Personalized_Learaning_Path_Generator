@@ -149,11 +149,40 @@ export const LearningPathSchema = z
   .transform(stripUndefinedMeta);
 export type LearningPath = z.infer<typeof LearningPathSchema>;
 
+export const SyllabusConfidenceSchema = z.enum(["high", "medium", "low"]);
+export type SyllabusConfidence = z.infer<typeof SyllabusConfidenceSchema>;
+
+export const SyllabusUnitSchema = z.object({
+  title: sanitizedBoundedString(1, 160),
+  topics: z.array(sanitizedBoundedString(1, 160)).min(1).max(30),
+  estimatedWeeks: z.number().positive().max(52).optional(),
+  order: z.number().int().min(1).max(50),
+});
+export type SyllabusUnit = z.infer<typeof SyllabusUnitSchema>;
+
+export const SyllabusExamSchema = z.object({
+  title: sanitizedBoundedString(1, 160),
+  weekOrDate: sanitizedBoundedString(1, 80).optional(),
+});
+export type SyllabusExam = z.infer<typeof SyllabusExamSchema>;
+
+export const ParsedSyllabusSchema = z.object({
+  courseTitle: sanitizedBoundedString(1, 160),
+  level: SkillLevelSchema.optional(),
+  units: z.array(SyllabusUnitSchema).min(1).max(24),
+  exams: z.array(SyllabusExamSchema).max(12).optional(),
+  confidence: SyllabusConfidenceSchema,
+  warnings: z.array(sanitizedBoundedString(1, 240)).max(10).default([]),
+  source: DataSourceSchema.optional(),
+});
+export type ParsedSyllabus = z.infer<typeof ParsedSyllabusSchema>;
+
 export const GenerateRequestSchema = z.object({
   topic: sanitizedBoundedString(1, 100),
   level: SkillLevelSchema,
   goal: sanitizedBoundedString(1, 200),
   weeklyHours: z.number().int().min(1).max(60),
+  syllabusContext: ParsedSyllabusSchema.optional(),
 });
 export type GenerateRequest = z.infer<typeof GenerateRequestSchema>;
 
@@ -200,31 +229,3 @@ export const HealthResponseSchema = z.object({
   geminiConfigured: z.boolean(),
 });
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
-
-export const SyllabusConfidenceSchema = z.enum(["high", "medium", "low"]);
-export type SyllabusConfidence = z.infer<typeof SyllabusConfidenceSchema>;
-
-export const SyllabusUnitSchema = z.object({
-  title: sanitizedBoundedString(1, 160),
-  topics: z.array(sanitizedBoundedString(1, 160)).min(1).max(30),
-  estimatedWeeks: z.number().positive().max(52).optional(),
-  order: z.number().int().min(1).max(50),
-});
-export type SyllabusUnit = z.infer<typeof SyllabusUnitSchema>;
-
-export const SyllabusExamSchema = z.object({
-  title: sanitizedBoundedString(1, 160),
-  weekOrDate: sanitizedBoundedString(1, 80).optional(),
-});
-export type SyllabusExam = z.infer<typeof SyllabusExamSchema>;
-
-export const ParsedSyllabusSchema = z.object({
-  courseTitle: sanitizedBoundedString(1, 160),
-  level: SkillLevelSchema.optional(),
-  units: z.array(SyllabusUnitSchema).min(1).max(24),
-  exams: z.array(SyllabusExamSchema).max(12).optional(),
-  confidence: SyllabusConfidenceSchema,
-  warnings: z.array(sanitizedBoundedString(1, 240)).max(10).default([]),
-  source: DataSourceSchema.optional(),
-});
-export type ParsedSyllabus = z.infer<typeof ParsedSyllabusSchema>;

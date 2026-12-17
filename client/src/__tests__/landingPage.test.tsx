@@ -4,6 +4,10 @@ import { CURATED_TEMPLATES } from "../data/presets.ts";
 import { CustomPathForm } from "../ui/CustomPathForm.tsx";
 import { HeroDagStudio } from "../ui/HeroDagStudio.tsx";
 import { LandingPage } from "../ui/LandingPage.tsx";
+import {
+  deriveFormValuesFromSyllabus,
+  validateSyllabusFile,
+} from "../utils/syllabusUpload.ts";
 
 describe("LandingPage & HeroDagStudio", () => {
   it("renders unified theme tokens, interactive 3D hero studio, template catalog, and builder", () => {
@@ -26,7 +30,9 @@ describe("LandingPage & HeroDagStudio", () => {
     expect(html).not.toContain("bg-[#f8f7f7]");
     expect(html).toContain("hrs/week");
     expect(html).toContain("Upload syllabus");
-    expect(html).toContain("Coming soon");
+    expect(html).toContain('type="file"');
+    expect(html).toContain('accept=".pdf,.docx,.txt,.md"');
+    expect(html).not.toContain("Coming soon");
     expect(html).toContain("Builds a researched path in seconds. Works even if the AI is unavailable.");
     expect(html).toContain("Don&#x27;t enter sensitive, proprietary or personal information.");
     expect(html).toContain("/100");
@@ -117,5 +123,32 @@ describe("LandingPage & HeroDagStudio", () => {
 
     expect(html).toContain("Resume canvas");
     expect(html).toContain("Resume Machine Learning");
+  });
+
+  it("validates syllabus file extension/size and derives bounded form defaults", () => {
+    const validMd = new File(["# Intro"], "course.md", { type: "text/markdown" });
+    expect(validateSyllabusFile(validMd)).toBeNull();
+
+    const invalidExe = new File(["MZ"], "malware.exe", {
+      type: "application/octet-stream",
+    });
+    expect(validateSyllabusFile(invalidExe)).toMatch(/Unsupported file type/i);
+
+    const derived = deriveFormValuesFromSyllabus({
+      courseTitle: "CS 240: Distributed Systems",
+      level: "advanced",
+      units: [
+        { order: 1, title: "Logical Clocks", topics: ["Lamport"] },
+        { order: 2, title: "Raft Consensus", topics: ["Leader Election"] },
+      ],
+      exams: [{ title: "Final Exam", weekOrDate: "Week 12" }],
+      confidence: "high",
+      warnings: [],
+    });
+    expect(derived.topic).toBe("CS 240: Distributed Systems");
+    expect(derived.level).toBe("advanced");
+    expect(derived.goal).toContain("Logical Clocks");
+    expect(derived.goal).toContain("Final Exam");
+    expect(derived.goal.length).toBeLessThanOrEqual(200);
   });
 });

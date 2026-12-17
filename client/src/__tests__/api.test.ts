@@ -3,6 +3,7 @@ import {
   ApiClientError,
   fetchHealth,
   generateLearningPath,
+  parseSyllabusFile,
   recalibrateLearningPath,
 } from "../api/client.ts";
 
@@ -149,5 +150,75 @@ describe("client API wrappers", () => {
         weeklyHours: 6,
       })
     ).rejects.toThrow(/npm run dev/i);
+  });
+
+  it("uploads syllabus FormData via parseSyllabusFile and handles 413/422 errors", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        courseTitle: "CS 240: Distributed Systems",
+        level: "advanced",
+        units: [
+          {
+            order: 1,
+            title: "Logical Clocks",
+            topics: ["Lamport Timestamps", "Vector Clocks"],
+            estimatedWeeks: 2,
+          },
+        ],
+        exams: [{ title: "Midterm", weekOrDate: "Week 6" }],
+        confidence: "high",
+        warnings: [],
+        source: "fallback",
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const file = new File(["Unit 1: Logical Clocks"], "syllabus.txt", {
+      type: "text/plain",
+    });
+    const parsed = await parseSyllabusFile(file);
+    expect(parsed.courseTitle).toBe("CS 240: Distributed Systems");
+    expect(parsed.units).toHaveLength(1);
+
+    const [calledUrl, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(calledUrl).toBe("/api/syllabus/parse");
+    expect(init.body).toBeInstanceOf(FormData);
+    expect(
+      (init.headers as Record<string, string>)["Content-Type"]
+    ).toBeUndefined();
+
+    // 413 Payload Too Large
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 413,
+        json: async () => ({ error: "Uploaded syllabus file exceeds 5MB limit." }),
+      })
+    );
+    await expect(parseSyllabusFile(file)).rejects.toMatchObject({
+      name: "ApiClientError",
+      status: 413,
+    } satisfies Partial<ApiClientError>);
+
+    // 422 Unprocessable Entity with warnings
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 422,
+        json: async () => ({
+          error: "Unable to extract instructional units from uploaded syllabus.",
+          warnings: ["No structured units detected."],
+        }),
+      })
+    );
+    await expect(parseSyllabusFile(file)).rejects.toMatchObject({
+      name: "ApiClientError",
+      status: 422,
+      message: expect.stringContaining("No structured units detected."),
+    } satisfies Partial<ApiClientError>);
   });
 });

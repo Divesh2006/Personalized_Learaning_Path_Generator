@@ -1,17 +1,38 @@
-import { motion, useReducedMotion } from "framer-motion";
-import { Loader2, ShieldCheck, Upload } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  ChevronDown,
+  ChevronUp,
+  FileText,
+  Loader2,
+  ShieldCheck,
+  Upload,
+  X,
+} from "lucide-react";
 import {
   forwardRef,
   useImperativeHandle,
   useRef,
   useState,
+  type ChangeEvent,
+  type DragEvent,
   type FormEvent,
   type KeyboardEvent,
 } from "react";
+import { parseSyllabusFile } from "../api/client.ts";
 import { PRESET_TOPICS, type PresetTopicDefinition } from "../data/presets.ts";
 import { TopicIcon, resolveIconSlugFromText } from "../icons/index.ts";
 import type { UiTheme } from "../scene/themePalette.ts";
-import type { GenerateRequest, SkillLevel } from "../types/learningPath.ts";
+import type {
+  GenerateRequest,
+  ParsedSyllabus,
+  SkillLevel,
+} from "../types/learningPath.ts";
+import {
+  SYLLABUS_ACCEPT_ATTRIBUTE,
+  compactSyllabusForGenerate,
+  deriveFormValuesFromSyllabus,
+  validateSyllabusFile,
+} from "../utils/syllabusUpload.ts";
 
 export interface CustomPathFormHandle {
   focusTopicInput: () => void;
@@ -55,6 +76,14 @@ export const CustomPathForm = forwardRef<
   const [weeklyHoursText, setWeeklyHoursText] = useState("8");
   const [level, setLevel] = useState<SkillLevel>("intermediate");
 
+  const [parsedSyllabus, setParsedSyllabus] = useState<ParsedSyllabus | null>(
+    null,
+  );
+  const [isParsingSyllabus, setIsParsingSyllabus] = useState(false);
+  const [syllabusError, setSyllabusError] = useState<string | null>(null);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [showSyllabusDetails, setShowSyllabusDetails] = useState(false);
+
   const [touched, setTouched] = useState({
     topic: false,
     goal: false,
@@ -63,6 +92,7 @@ export const CustomPathForm = forwardRef<
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
   const topicInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const levelRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useImperativeHandle(ref, () => ({
@@ -81,6 +111,9 @@ export const CustomPathForm = forwardRef<
       setLevel(preset.level);
       setWeeklyHoursText(String(preset.weeklyHours));
       setGoal(preset.goal);
+      setParsedSyllabus(null);
+      setSyllabusError(null);
+      setShowSyllabusDetails(false);
       setTouched({ topic: false, goal: false, hours: false });
       setSubmitAttempted(false);
       onClearError();
@@ -131,6 +164,62 @@ export const CustomPathForm = forwardRef<
     ? Math.min(60, Math.max(1, parsedHours))
     : 8;
 
+  const busy = isGenerating || isParsingSyllabus;
+
+  const processSyllabusFile = async (file: File) => {
+    setSyllabusError(null);
+    onClearError();
+
+    const validationMsg = validateSyllabusFile(file);
+    if (validationMsg) {
+      setSyllabusError(validationMsg);
+      return;
+    }
+
+    setIsParsingSyllabus(true);
+    try {
+      const parsed = await parseSyllabusFile(file);
+      setParsedSyllabus(parsed);
+      setShowSyllabusDetails(false);
+
+      const derived = deriveFormValuesFromSyllabus(parsed);
+      setTopic(derived.topic);
+      setGoal(derived.goal);
+      if (derived.level) {
+        setLevel(derived.level);
+      }
+      setTouched({ topic: false, goal: false, hours: false });
+      setSubmitAttempted(false);
+    } catch (err: unknown) {
+      setSyllabusError(
+        err instanceof Error
+          ? err.message
+          : "Unable to parse the selected syllabus file.",
+      );
+    } finally {
+      setIsParsingSyllabus(false);
+    }
+  };
+
+  const handleFileInputChange = async (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    await processSyllabusFile(file);
+  };
+
+  const handleDrop = async (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setIsDraggingFile(false);
+    if (busy) return;
+    const file = event.dataTransfer.files?.[0];
+    if (file) {
+      await processSyllabusFile(file);
+    }
+  };
+
   const handleLevelKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
     index: number,
@@ -157,7 +246,7 @@ export const CustomPathForm = forwardRef<
     setSubmitAttempted(true);
     onClearError();
 
-    if (!isFormValid) {
+    if (!isFormValid || isParsingSyllabus) {
       return;
     }
 
@@ -166,6 +255,9 @@ export const CustomPathForm = forwardRef<
       level,
       weeklyHours: parsedHours,
       goal: trimmedGoal,
+      ...(parsedSyllabus
+        ? { syllabusContext: compactSyllabusForGenerate(parsedSyllabus) }
+        : {}),
     });
   };
 
@@ -183,12 +275,32 @@ export const CustomPathForm = forwardRef<
           Generate a custom path
         </h2>
         <p className="mt-1.5 text-sm font-normal leading-[1.6] text-[var(--plpg-text-secondary)]">
-          Builds a researched path in seconds. Works even if the AI is unavailable.
+          Builds a researched path in seconds—or upload a course syllabus to convert it directly. Works even if the AI is unavailable.
         </p>
 
         <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
-          {/* Topic + Secondary "Upload syllabus" slot */}
-          <div>
+          {/* Topic + Drag-and-Drop Syllabus Upload */}
+          <div
+            onDragEnter={(e) => {
+              e.preventDefault();
+              if (!busy) setIsDraggingFile(true);
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (!busy) setIsDraggingFile(true);
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                setIsDraggingFile(false);
+              }
+            }}
+            onDrop={handleDrop}
+            className={`rounded-[10px] transition-[border-color,background-color] duration-150 ${
+              isDraggingFile
+                ? "border border-dashed border-[var(--plpg-accent)] bg-[var(--plpg-accent-soft)] p-3 -m-3"
+                : ""
+            }`}
+          >
             <div className="flex items-baseline justify-between gap-2">
               <label
                 htmlFor="landing-topic-input"
@@ -214,7 +326,7 @@ export const CustomPathForm = forwardRef<
                   id="landing-topic-input"
                   type="text"
                   maxLength={100}
-                  disabled={isGenerating}
+                  disabled={busy}
                   value={topic}
                   onChange={(e) => {
                     setTopic(e.target.value);
@@ -223,7 +335,7 @@ export const CustomPathForm = forwardRef<
                   onBlur={() => setTouched((prev) => ({ ...prev, topic: true }))}
                   aria-invalid={showTopicError}
                   aria-describedby={showTopicError ? "landing-topic-error" : undefined}
-                  placeholder="e.g. Kubernetes, PyTorch, TypeScript"
+                  placeholder="e.g. Kubernetes, PyTorch, TypeScript — or drop a syllabus"
                   className={`${INPUT_CLASSES} ${
                     showTopicError ? "border-[var(--plpg-danger)]" : ""
                   } ${matchedTopicSlug ? "pr-11" : ""}`}
@@ -240,27 +352,33 @@ export const CustomPathForm = forwardRef<
                 )}
               </div>
 
-              <span
-                className="group relative inline-flex shrink-0"
-                title="Coming soon"
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={SYLLABUS_ACCEPT_ATTRIBUTE}
+                onChange={handleFileInputChange}
+                aria-label="Upload syllabus file"
+                className="sr-only"
+              />
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-[8px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] px-3.5 py-2.5 text-sm font-medium text-[var(--plpg-text-primary)] transition-[background-color,border-color,transform] duration-150 hover:border-[var(--plpg-border-strong)] hover:bg-[var(--plpg-bg-hover)] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-[var(--plpg-accent)] disabled:cursor-not-allowed disabled:opacity-55"
               >
-                <button
-                  type="button"
-                  disabled
-                  aria-describedby="upload-syllabus-tooltip"
-                  className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-[8px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] px-3.5 py-2.5 text-sm font-medium text-[var(--plpg-text-muted)] opacity-70 cursor-not-allowed"
-                >
-                  <Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                  <span>Upload syllabus</span>
-                </button>
-                <span
-                  id="upload-syllabus-tooltip"
-                  role="tooltip"
-                  className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-[6px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-elevated)] px-2.5 py-1 text-xs text-[var(--plpg-text-primary)] opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100"
-                >
-                  Coming soon
+                {isParsingSyllabus ? (
+                  <Loader2
+                    className="h-4 w-4 animate-spin motion-reduce:animate-none text-[var(--plpg-accent)]"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Upload className="h-4 w-4 text-[var(--plpg-text-secondary)]" strokeWidth={1.5} aria-hidden="true" />
+                )}
+                <span>
+                  {isParsingSyllabus ? "Parsing syllabus..." : "Upload syllabus"}
                 </span>
-              </span>
+              </button>
             </div>
 
             {showTopicError && (
@@ -272,6 +390,97 @@ export const CustomPathForm = forwardRef<
                 {topicError}
               </p>
             )}
+
+            {syllabusError && (
+              <p
+                role="alert"
+                className="mt-2 text-xs text-[var(--plpg-danger)]"
+              >
+                {syllabusError}
+              </p>
+            )}
+
+            {/* Collapsible Parsed Syllabus Summary */}
+            <AnimatePresence>
+              {parsedSyllabus && (
+                <motion.div
+                  initial={shouldReduceMotion ? false : { opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+                  transition={{ duration: 0.2, ease: EASE_CURVE }}
+                  className="mt-3 rounded-[10px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-canvas)] px-3.5 py-2.5 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <FileText
+                        className="h-3.5 w-3.5 shrink-0 text-[var(--plpg-accent)]"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate font-medium text-[var(--plpg-text-primary)]">
+                        {parsedSyllabus.courseTitle}
+                      </span>
+                      <span className="font-mono text-[11px] text-[var(--plpg-text-muted)] tabular-nums">
+                        {parsedSyllabus.units.length} units
+                        {parsedSyllabus.exams && parsedSyllabus.exams.length > 0
+                          ? ` · ${parsedSyllabus.exams.length} exams`
+                          : ""}
+                      </span>
+                      <span className="rounded-[5px] border border-[var(--plpg-border-subtle)] bg-[var(--plpg-bg-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--plpg-text-secondary)]">
+                        {parsedSyllabus.confidence}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowSyllabusDetails((prev) => !prev)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[var(--plpg-text-secondary)] transition-colors duration-150 hover:text-[var(--plpg-text-primary)]"
+                      >
+                        <span>{showSyllabusDetails ? "Hide" : "Units"}</span>
+                        {showSyllabusDetails ? (
+                          <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.5} />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.5} />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setParsedSyllabus(null);
+                          setSyllabusError(null);
+                          setShowSyllabusDetails(false);
+                        }}
+                        aria-label="Clear syllabus"
+                        className="inline-flex items-center gap-1 text-xs text-[var(--plpg-text-muted)] transition-colors duration-150 hover:text-[var(--plpg-danger)]"
+                      >
+                        <X className="h-3.5 w-3.5" strokeWidth={1.5} />
+                        <span>Clear syllabus</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {parsedSyllabus.warnings.length > 0 && (
+                    <p className="mt-1.5 text-[11px] text-[var(--plpg-warning)]">
+                      {parsedSyllabus.warnings[0]}
+                    </p>
+                  )}
+
+                  {showSyllabusDetails && (
+                    <ul className="mt-2.5 space-y-1 border-t border-[var(--plpg-border-subtle)] pt-2 text-[11px] text-[var(--plpg-text-secondary)]">
+                      {parsedSyllabus.units.map((unit) => (
+                        <li key={unit.order} className="flex items-baseline gap-2">
+                          <span className="font-mono text-[var(--plpg-text-muted)] tabular-nums">
+                            {String(unit.order).padStart(2, "0")}
+                          </span>
+                          <span className="truncate">{unit.title}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           {/* Goal */}
@@ -297,7 +506,7 @@ export const CustomPathForm = forwardRef<
               id="landing-goal-input"
               rows={3}
               maxLength={200}
-              disabled={isGenerating}
+              disabled={busy}
               value={goal}
               onChange={(e) => {
                 setGoal(e.target.value);
@@ -343,7 +552,7 @@ export const CustomPathForm = forwardRef<
                   min={1}
                   max={60}
                   step={1}
-                  disabled={isGenerating}
+                  disabled={busy}
                   value={sliderValue}
                   aria-label="Weekly hours slider"
                   onChange={(e) => {
@@ -360,7 +569,7 @@ export const CustomPathForm = forwardRef<
                     min={1}
                     max={60}
                     step={1}
-                    disabled={isGenerating}
+                    disabled={busy}
                     value={weeklyHoursText}
                     onChange={(e) => {
                       setWeeklyHoursText(e.target.value);
@@ -414,7 +623,7 @@ export const CustomPathForm = forwardRef<
                       role="radio"
                       aria-checked={selected}
                       tabIndex={selected ? 0 : -1}
-                      disabled={isGenerating}
+                      disabled={busy}
                       onClick={() => setLevel(opt.value)}
                       onKeyDown={(e) => handleLevelKeyDown(e, idx)}
                       className={`relative rounded-[6px] px-2.5 py-2 text-xs font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--plpg-accent)]/40 ${
@@ -450,12 +659,15 @@ export const CustomPathForm = forwardRef<
                 <button
                   key={preset.id}
                   type="button"
-                  disabled={isGenerating}
+                  disabled={busy}
                   onClick={() => {
                     setTopic(preset.topic);
                     setLevel(preset.level);
                     setWeeklyHoursText(String(preset.weeklyHours));
                     setGoal(preset.goal);
+                    setParsedSyllabus(null);
+                    setSyllabusError(null);
+                    setShowSyllabusDetails(false);
                     setTouched({ topic: false, goal: false, hours: false });
                     setSubmitAttempted(false);
                     onClearError();
@@ -469,7 +681,7 @@ export const CustomPathForm = forwardRef<
 
             <button
               type="submit"
-              disabled={!isFormValid || isGenerating}
+              disabled={!isFormValid || busy}
               className="inline-flex items-center justify-center gap-2 rounded-[8px] bg-[var(--plpg-accent-solid)] px-5 py-2.5 text-sm font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-[background-color,transform,opacity] duration-150 hover:bg-[var(--plpg-accent-hover)] active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--plpg-accent)]/50 disabled:cursor-not-allowed disabled:opacity-45"
             >
               {isGenerating && (

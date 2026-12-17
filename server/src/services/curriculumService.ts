@@ -18,6 +18,7 @@ import {
   type LearningNode,
   type LearningPath,
   type NodeSummary,
+  type ParsedSyllabus,
   type RecalibrateRequest,
   type RecalibrateResponse,
   type ResourceLink,
@@ -189,6 +190,229 @@ export function matchFallbackPath(
   }
 
   return validateLearningPath(cloned);
+}
+
+interface DraftSyllabusUnit {
+  title: string;
+  topics: string[];
+  estimatedWeeks?: number;
+}
+
+function selectSyllabusResources(contextText: string): ResourceLink[] {
+  const lower = contextText.toLowerCase();
+
+  if (
+    /\b(kubernetes|docker|cloud|terraform|ci\/cd|linux|network|distributed|consensus|raft|kafka)\b/.test(
+      lower
+    )
+  ) {
+    return [
+      {
+        title: "Kubernetes & Cloud Native Documentation",
+        url: "https://kubernetes.io/docs/home/",
+        type: "docs",
+      },
+      {
+        title: "MIT Distributed Systems Reference",
+        url: "https://pdos.csail.mit.edu/6.824/",
+        type: "course",
+      },
+    ];
+  }
+
+  return selectRemedialResources(contextText);
+}
+
+function normalizeUnitsForSyllabusDag(
+  syllabus: ParsedSyllabus
+): DraftSyllabusUnit[] {
+  const sorted = [...syllabus.units]
+    .sort((a, b) => a.order - b.order)
+    .map((unit) => ({
+      title: unit.title,
+      topics: [...unit.topics],
+      estimatedWeeks: unit.estimatedWeeks,
+    }));
+
+  // Compress > 14 units into at most 14 grouped modules while preserving order.
+  while (sorted.length > 14) {
+    const merged: DraftSyllabusUnit[] = [];
+    for (let i = 0; i < sorted.length; i += 2) {
+      const first = sorted[i];
+      const second = sorted[i + 1];
+      if (!second) {
+        merged.push(first);
+      } else {
+        merged.push({
+          title: `${first.title} & ${second.title}`.slice(0, 160),
+          topics: [...first.topics, ...second.topics].slice(0, 12),
+          estimatedWeeks:
+            (first.estimatedWeeks ?? 1) + (second.estimatedWeeks ?? 1),
+        });
+      }
+    }
+    sorted.splice(0, sorted.length, ...merged);
+  }
+
+  // Expand < 6 units cleanly using sub-topics and exam milestones.
+  const expanded: DraftSyllabusUnit[] = [];
+  for (const unit of sorted) {
+    if (sorted.length < 6 && unit.topics.length >= 4 && expanded.length < 10) {
+      const mid = Math.ceil(unit.topics.length / 2);
+      expanded.push({
+        title: `${unit.title}: Foundations`.slice(0, 160),
+        topics: unit.topics.slice(0, mid),
+        estimatedWeeks: unit.estimatedWeeks
+          ? Math.max(0.5, unit.estimatedWeeks / 2)
+          : undefined,
+      });
+      expanded.push({
+        title: `${unit.title}: Applied Practice`.slice(0, 160),
+        topics: unit.topics.slice(mid),
+        estimatedWeeks: unit.estimatedWeeks
+          ? Math.max(0.5, unit.estimatedWeeks / 2)
+          : undefined,
+      });
+    } else {
+      expanded.push(unit);
+    }
+  }
+
+  const exams = syllabus.exams ?? [];
+  for (const exam of exams) {
+    if (expanded.length >= 14) break;
+    expanded.push({
+      title: exam.weekOrDate
+        ? `${exam.title} (${exam.weekOrDate})`.slice(0, 160)
+        : exam.title,
+      topics: [`Review & assessment: ${exam.title}`],
+      estimatedWeeks: 1,
+    });
+  }
+
+  let padIndex = 1;
+  while (expanded.length < 6) {
+    const sourceUnit = expanded[expanded.length - 1];
+    expanded.push({
+      title:
+        padIndex === 1
+          ? `${syllabus.courseTitle}: Synthesis & Review`.slice(0, 160)
+          : `${sourceUnit.title} — Practice ${padIndex}`.slice(0, 160),
+      topics: sourceUnit.topics.slice(0, 3),
+      estimatedWeeks: 1,
+    });
+    padIndex++;
+  }
+
+  return expanded.slice(0, 14);
+}
+
+/**
+ * Deterministic syllabus-to-DAG fallback builder used when Gemini is unavailable
+ * or falls back, ensuring uploaded syllabi always produce a custom DAG.
+ */
+export function buildFallbackSyllabusPath(req: GenerateRequest): LearningPath {
+  const syllabus = req.syllabusContext;
+  if (!syllabus) {
+    return matchFallbackPath(req.topic, req.goal, req.weeklyHours);
+  }
+
+  const units = normalizeUnitsForSyllabusDag(syllabus);
+  const clampedHours = Math.min(60, Math.max(1, req.weeklyHours));
+
+  const nodes: LearningNode[] = units.map((unit, index) => {
+    const id = `syl-${index + 1}`;
+    const prerequisites: string[] = [];
+
+    if (index === 0) {
+      // Entry node has no prerequisites.
+    } else if (index === 1 && units.length >= 6) {
+      // Create a second parallel entry track for realistic branching.
+      prerequisites.push();
+    } else if (index === 2 && units.length >= 6) {
+      prerequisites.push("syl-1");
+    } else if (index === 3 && units.length >= 6) {
+      prerequisites.push("syl-1", "syl-2");
+    } else if (index === units.length - 1 && index >= 3) {
+      prerequisites.push(`syl-${index}`, `syl-${index - 1}`);
+    } else {
+      prerequisites.push(`syl-${index}`);
+    }
+
+    const topicSummary = unit.topics.slice(0, 4).join(", ");
+    const leadTopic = unit.topics[0] ?? unit.title;
+    const altTopic = unit.topics[1] ?? "core syllabus concepts";
+    const estimatedHours = unit.estimatedWeeks
+      ? Math.min(
+          24,
+          Math.max(2, Math.round(unit.estimatedWeeks * clampedHours * 0.5))
+        )
+      : Math.min(10, Math.max(2, Math.round(clampedHours * 0.5)));
+
+    const iconKey = resolveIconKey(unit.title, `${req.topic} ${topicSummary}`);
+    const category = inferTopicCategory(
+      unit.title,
+      `${req.topic} ${topicSummary}`
+    );
+
+    return {
+      id,
+      title: unit.title.slice(0, 160),
+      description: `Covers ${topicSummary}. Aligned with uploaded syllabus "${syllabus.courseTitle}".`.slice(
+        0,
+        1000
+      ),
+      prerequisites,
+      estimatedHours,
+      status: prerequisites.length === 0 ? "available" : "locked",
+      isRemedial: false,
+      ...(iconKey ? { iconKey } : {}),
+      category,
+      resources: selectSyllabusResources(
+        `${req.topic} ${unit.title} ${topicSummary}`
+      ),
+      checkpointQuiz: [
+        {
+          question: `Which core focus belongs directly to "${unit.title}"?`,
+          options: [
+            leadTopic.slice(0, 300),
+            "Unrelated legacy hardware assembly",
+            "Skipping prerequisite verification checks",
+          ],
+          correctIndex: 0,
+        },
+        {
+          question: `How should "${altTopic.slice(0, 120)}" be verified before moving downstream?`,
+          options: [
+            "Apply the unit's concepts in a concrete exercise and verify outputs against requirements",
+            "Ignore edge cases and move directly to final exams",
+            "Bypass all prerequisite dependencies",
+          ],
+          correctIndex: 0,
+        },
+      ],
+    };
+  });
+
+  const pathIconKey = resolveIconKey(
+    req.topic,
+    `${syllabus.courseTitle} ${req.goal}`
+  );
+  const pathCategory = inferTopicCategory(
+    req.topic,
+    `${syllabus.courseTitle} ${req.goal}`
+  );
+
+  return validateLearningPath({
+    pathId: randomUUID(),
+    topic: req.topic,
+    level: req.level,
+    goal: req.goal,
+    weeklyHours: clampedHours,
+    ...(pathIconKey ? { iconKey: pathIconKey } : {}),
+    category: pathCategory,
+    nodes,
+  });
 }
 
 function selectRemedialResources(contextText: string): ResourceLink[] {
@@ -520,14 +744,16 @@ export function createCurriculumService(
     }
   }
 
+  function buildDeterministicFallback(req: GenerateRequest): LearningPath {
+    return req.syllabusContext
+      ? buildFallbackSyllabusPath(req)
+      : matchFallbackPath(req.topic, req.goal, req.weeklyHours);
+  }
+
   async function generatePath(req: GenerateRequest): Promise<GenerateResponse> {
     const caller = resolveCaller();
     if (!caller) {
-      const fallbackPath = matchFallbackPath(
-        req.topic,
-        req.goal,
-        req.weeklyHours
-      );
+      const fallbackPath = buildDeterministicFallback(req);
       return {
         path: await maybeEnrichWithPapers(fallbackPath, req),
         source: "fallback",
@@ -592,11 +818,7 @@ export function createCurriculumService(
       }
     }
 
-    const fallbackPath = matchFallbackPath(
-      req.topic,
-      req.goal,
-      req.weeklyHours
-    );
+    const fallbackPath = buildDeterministicFallback(req);
     return {
       path: await maybeEnrichWithPapers(fallbackPath, req),
       source: "fallback",

@@ -2,11 +2,13 @@ import {
   GenerateRequestSchema,
   GenerateResponseSchema,
   HealthResponseSchema,
+  ParsedSyllabusSchema,
   RecalibrateRequestSchema,
   RecalibrateResponseSchema,
   type GenerateRequest,
   type GenerateResponse,
   type HealthResponse,
+  type ParsedSyllabus,
   type RecalibrateRequest,
   type RecalibrateResponse,
 } from "@plpg/shared";
@@ -28,10 +30,18 @@ async function parseErrorMessage(response: Response): Promise<string> {
     const body = (await response.json()) as {
       error?: unknown;
       issues?: Array<{ message?: string }>;
+      warnings?: unknown;
     };
     if (typeof body.error === "string" && body.error.trim()) {
       if (Array.isArray(body.issues) && body.issues[0]?.message) {
         return `${body.error}: ${body.issues[0].message}`;
+      }
+      if (
+        Array.isArray(body.warnings) &&
+        typeof body.warnings[0] === "string" &&
+        body.warnings[0].trim()
+      ) {
+        return `${body.error} ${body.warnings[0]}`;
       }
       return body.error;
     }
@@ -165,5 +175,26 @@ export async function recalibrateLearningPath(
       signal,
     },
     (data) => RecalibrateResponseSchema.parse(data)
+  );
+}
+
+export async function parseSyllabusFile(
+  file: File,
+  signal?: AbortSignal
+): Promise<ParsedSyllabus> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  return requestJson(
+    "/api/syllabus/parse",
+    {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+      },
+      body: formData,
+      signal,
+    },
+    (data) => ParsedSyllabusSchema.parse(data)
   );
 }

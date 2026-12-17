@@ -208,4 +208,39 @@ describe("POST /api/generate and POST /api/recalibrate", () => {
     expect(healthRes.status).toBe(200);
     expect(JSON.stringify(healthRes.body)).not.toContain(secret);
   });
+
+  it("generates a syllabus-aligned DAG when /api/generate receives optional syllabusContext", async () => {
+    const app = createApp({
+      curriculumService: createCurriculumService({ apiKey: () => undefined }),
+    });
+
+    const res = await request(app)
+      .post("/api/generate")
+      .send({
+        topic: "CS 101: Algorithms",
+        level: "intermediate",
+        goal: "Master graphs and dynamic programming",
+        weeklyHours: 8,
+        syllabusContext: {
+          courseTitle: "CS 101: Algorithms",
+          level: "intermediate",
+          units: [
+            { order: 1, title: "Asymptotic Analysis", topics: ["Big-O", "Recurrences"] },
+            { order: 2, title: "Divide and Conquer", topics: ["Mergesort", "Quicksort"] },
+            { order: 3, title: "Graph Traversal", topics: ["BFS", "DFS", "Topological Sort"] },
+            { order: 4, title: "Shortest Paths", topics: ["Dijkstra", "Bellman-Ford"] },
+            { order: 5, title: "Dynamic Programming", topics: ["Memoization", "Knapsack"] },
+            { order: 6, title: "NP-Completeness", topics: ["Reductions", "SAT"] },
+          ],
+          confidence: "high",
+          warnings: [],
+        },
+      });
+
+    expect(res.status).toBe(200);
+    const parsed = GenerateResponseSchema.parse(res.body);
+    expect(parsed.source).toBe("fallback");
+    expect(parsed.path.topic).toBe("CS 101: Algorithms");
+    expect(parsed.path.nodes.some((n) => n.title === "Graph Traversal")).toBe(true);
+  });
 });
